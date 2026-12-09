@@ -15,19 +15,19 @@ if (typeof window !== "undefined" && !window.__apiFetchPatched) {
   window.fetch = (url, opts = {}) => {
     try {
       if (typeof url === "string" && url.startsWith("/api/") && !url.startsWith("/api/auth")) {
-        const t = localStorage.getItem("la_admtoken") || localStorage.getItem("la_token");
+        const adF = localStorage.getItem("la_adGir"); const t = ((adF && adF !== "false" && adF !== "null") ? localStorage.getItem("la_admtoken") : null) || localStorage.getItem("la_token") || localStorage.getItem("la_admtoken");
         if (t) opts = { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + t } };
       }
     } catch (e) {}
     return _fetch(url, opts).then((r) => {
       try {
-        if (r.status === 401 && typeof url === "string" && url.startsWith("/api/") && !url.startsWith("/api/auth") && !url.startsWith("/api/reset-password") && !sessionStorage.getItem("la_oturum_uyari")) {
+        if (r.status === 401 && typeof url === "string" && url.startsWith("/api/") && !url.startsWith("/api/auth") && !url.startsWith("/api/reset-password") && (Date.now() - Number(sessionStorage.getItem("la_oturum_uyari") || 0) > 15000)) {
           const adm = localStorage.getItem("la_admtoken");
           const kul = localStorage.getItem("la_kul");
-          if (adm || kul) {
-            sessionStorage.setItem("la_oturum_uyari", "1");
-            if (adm) { localStorage.removeItem("la_admtoken"); localStorage.removeItem("la_adGir"); }
-            if (kul) { localStorage.removeItem("la_kul"); localStorage.removeItem("la_token"); }
+          if (adm || kul || localStorage.getItem("la_adGir") || localStorage.getItem("la_token")) {
+            sessionStorage.setItem("la_oturum_uyari", String(Date.now()));
+            localStorage.removeItem("la_admtoken"); localStorage.removeItem("la_adGir"); localStorage.removeItem("la_kul"); localStorage.removeItem("la_token");
+            
             alert(adm ? "Yönetici oturumunuzun süresi doldu. Lütfen yönetici girişini tekrar yapın." : "Güvenlik güncellemesi: lütfen tekrar giriş yapın.");
             window.location.reload();
           }
@@ -1873,9 +1873,10 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      let mimeType = "audio/webm";
-      if (MediaRecorder.isTypeSupported("audio/mp4")) mimeType = "audio/mp4";
-      else if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mimeType = "audio/webm;codecs=opus";
+      let mimeType = "";
+      if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mimeType = "audio/webm;codecs=opus";
+      else if (MediaRecorder.isTypeSupported("audio/webm")) mimeType = "audio/webm";
+      else if (MediaRecorder.isTypeSupported("audio/mp4")) mimeType = "audio/mp4";
 
       const recorder = new MediaRecorder(stream, { mimeType });
       const chunks = [];
@@ -1913,6 +1914,14 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
           kaynak.start(0);
           const rendered = await off.startRendering();
           const blob = encodeWAVData(rendered.getChannelData(0), hedefHz);
+          let kayitBilgi = "";
+          try {
+            const vv = rendered.getChannelData(0);
+            let top = 0, tepe = 0;
+            for (let i = 0; i < vv.length; i++) { const a = Math.abs(vv[i]); top += vv[i] * vv[i]; if (a > tepe) tepe = a; }
+            const rms = Math.sqrt(top / Math.max(1, vv.length));
+            kayitBilgi = "Kayıt: " + decoded.duration.toFixed(1) + " sn, format: " + mimeType + ", ses seviyesi: %" + (Math.round(rms * 1000) / 10) + ", tepe: %" + Math.round(tepe * 100);
+          } catch (e) {}
           const reader = new FileReader();
           reader.onloadend = async () => {
             try {
@@ -1936,6 +1945,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                 return;
               }
               const data = await res.json();
+              if (data && typeof data === "object") data.kayitBilgi = kayitBilgi;
               setTelaffuzSonuc(data);
               if (data && data.uyariMetni) {
                 (async () => {
@@ -2410,8 +2420,16 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
             ) : telaffuzSonuc.error ? (
               <>
                 <div style={{color:K.errL,textAlign:"center",padding:20,fontSize:16}}>{telaffuzSonuc.error}</div>
+                {telaffuzSonuc.kayitBilgi && <div style={{color:K.tx4,fontSize:11,textAlign:"center",padding:"0 20px 6px"}}>{telaffuzSonuc.kayitBilgi}</div>}
+                {telaffuzSonuc.okunanMetin && (
+                  <div style={{textAlign:"center",padding:"0 20px"}}>
+                    <div style={{color:K.tx3,fontSize:13,marginBottom:8}}>Duyduğum: "{telaffuzSonuc.okunanMetin}"</div>
+                    <button id="lo-dinle-btn" onClick={()=>sesliOku(telaffuzSonuc.okunanMetin, hoca.id, dil?.mic || "ar-SA", {engine:"azure", hiz:0.8})}
+                      style={{background:"rgba(255,255,255,0.12)",border:"none",color:"#fff",borderRadius:8,padding:"8px 14px",cursor:"pointer",fontWeight:700}}>🔊 Doğru okunuşunu dinle</button>
+                  </div>
+                )}
                 <div style={{textAlign:"center",padding:20}}>
-                  <button onClick={telaffuzTestiniBitir}
+                  <button onClick={()=>{setTelaffuzSonuc(null);telaffuzTesti("");}}
                     style={{background:K.gL,border:"none",color:"#fff",borderRadius:8,padding:"10px 16px",cursor:"pointer",fontWeight:700,margin:"10px 5px"}}>
                     🔄 Tekrar Dene
                   </button>
@@ -2446,7 +2464,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                       <div style={{background:"rgba(249,168,37,0.12)",border:"1px solid "+K.warn+"44",borderRadius:8,padding:10,marginBottom:10}}>
                         <div style={{color:K.warn,fontSize:12,fontWeight:700,marginBottom:6}}>⚠️ Dikkat edilecekler</div>
                         {telaffuzSonuc.uyarilar.map((u,i)=>(
-                          <div key={i} style={{color:K.tx2,fontSize:12,marginBottom:4}}><b>{u.word}</b> ({u.puan}): {u.ipucu}</div>
+                          <div key={i} style={{color:K.tx2,fontSize:12,marginBottom:4}}><b>{u.word}</b> ({u.puan}): {u.ipucu} <button onClick={()=>sesliOku(u.word, hoca.id, dil?.mic || "ar-SA", {engine:"azure", hiz:0.8})} style={{marginLeft:8,background:"none",border:"none",cursor:"pointer",fontSize:14}}>🔊</button></div>
                         ))}
                       </div>
                     )}
@@ -2458,7 +2476,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                           color:w.accuracyScore>=80?K.gL:K.errL}}>
                           {w.word} ({Math.round(w.accuracyScore||0)})
 
-                        {w.accuracyScore < 90 && (
+                        {w.word && (
                           <span
                             onClick={() => {
                               sesliOku(w.word, hoca.id, dil?.mic || "ar-SA", {engine:"azure", hiz:0.8});
