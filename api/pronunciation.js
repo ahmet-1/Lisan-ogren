@@ -68,9 +68,11 @@ export default async function handler(req, res) {
       }
       const n = a.json && a.json.NBest && a.json.NBest[0];
       ref = temizle(n ? (n.Display || n.Lexical || '') : '');
+      const duyulanHam = n ? String(n.Display || n.Lexical || '') : '';
+      if (!/[\p{L}\p{N}]/u.test(ref.replace(/[\u0640\u064B-\u065F\u0670]/g, ''))) ref = '';
       if (!ref) {
         const durum = (a.json && a.json.RecognitionStatus) || a.status;
-        return res.status(200).json({ error: 'Ne söylediğiniz anlaşılamadı. Mikrofona yakın ve net söyleyin. (Azure: ' + durum + ')' });
+        return res.status(200).json({ error: 'Ne söylediğiniz anlaşılamadı. Mikrofona yakın ve net söyleyin. (Azure: ' + durum + ')', duyulan: duyulanHam });
       }
     }
 
@@ -111,7 +113,7 @@ export default async function handler(req, res) {
     });
 
     const ESIK = 90;
-    const zayif = words.filter(w => w.accuracyScore < ESIK || w.durum === 'atlanmis').sort((a, b) => a.accuracyScore - b.accuracyScore);
+    const zayif = words.filter(w => w.accuracyScore < ESIK || w.durum === 'atlanmis').filter(w => /[\p{L}\p{N}]/u.test(String(w.word || '').replace(/[\u0640\u064B-\u065F\u0670]/g, ''))).sort((a, b) => a.accuracyScore - b.accuracyScore);
     const uyarilar = zayif.map(w => ({
       word: w.word,
       puan: w.accuracyScore,

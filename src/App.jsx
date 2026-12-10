@@ -668,6 +668,10 @@ function sesOynat(blob) {
     if (pr && pr.catch) pr.catch(bit);
   });
 }
+function kisikSes(b) {
+  const m = /ses seviyesi: %([0-9.]+)/.exec(String(b || ""));
+  return !!(m && parseFloat(m[1]) < 1);
+}
 function konusmaMetniTemizle(t) {
   return String(t || "")
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, " ")
@@ -2420,7 +2424,8 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
             ) : telaffuzSonuc.error ? (
               <>
                 <div style={{color:K.errL,textAlign:"center",padding:20,fontSize:16}}>{telaffuzSonuc.error}</div>
-                {telaffuzSonuc.kayitBilgi && <div style={{color:K.tx4,fontSize:11,textAlign:"center",padding:"0 20px 6px"}}>{telaffuzSonuc.kayitBilgi}</div>}
+                {telaffuzSonuc.kayitBilgi && <div style={{color:K.tx4,fontSize:11,textAlign:"center",padding:"0 20px 6px"}}>{telaffuzSonuc.kayitBilgi}{telaffuzSonuc.duyulan ? " | duyulan: " + Array.from(String(telaffuzSonuc.duyulan)).map(ch => ch.codePointAt(0).toString(16)).join(" ") : ""}</div>}
+                {kisikSes(telaffuzSonuc.kayitBilgi) && <div style={{color:K.warn,fontSize:13,textAlign:"center",padding:"0 20px 8px"}}>🎤 Ses çok kısık algılandı. Mikrofona yaklaş ve Windows ses ayarlarında giriş düzeyini yükselt.</div>}
                 {telaffuzSonuc.okunanMetin && (
                   <div style={{textAlign:"center",padding:"0 20px"}}>
                     <div style={{color:K.tx3,fontSize:13,marginBottom:8}}>Duyduğum: "{telaffuzSonuc.okunanMetin}"</div>
@@ -2468,6 +2473,14 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                         ))}
                       </div>
                     )}
+                    {telaffuzSonuc.okunanMetin && (
+                      <div id="lo-duyulan-v2" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,background:"rgba(255,255,255,0.06)",borderRadius:8,padding:"8px 10px",marginBottom:10}}>
+                        <div style={{color:K.tx2,fontSize:13}}>Duyduğum: <b>{telaffuzSonuc.okunanMetin}</b></div>
+                        <button onClick={()=>sesliOku(telaffuzSonuc.okunanMetin, hoca.id, dil?.mic || "ar-SA", {engine:"azure", hiz:0.8})} style={{background:"none",border:"none",cursor:"pointer",fontSize:18}}>🔊</button>
+                      </div>
+                    )}
+                    {telaffuzSonuc.kayitBilgi && <div style={{color:K.tx4,fontSize:11,marginBottom:8}}>{telaffuzSonuc.kayitBilgi}</div>}
+                    {kisikSes(telaffuzSonuc.kayitBilgi) && <div style={{color:K.warn,fontSize:12,marginBottom:8}}>🎤 Ses çok kısık algılandı. Mikrofona yaklaş ve Windows ses ayarlarında giriş düzeyini yükselt.</div>}
                     <div style={{color:K.tx3,fontSize:11,marginBottom:6}}>Kelime Bazlı:</div>
                     <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
                       {telaffuzSonuc.words.map((w,i)=>(
