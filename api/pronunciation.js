@@ -60,6 +60,7 @@ export default async function handler(req, res) {
       return { status: r.status, json: j };
     };
 
+    let guven = null;
     let ref = temizle(referenceText);
     if (!ref) {
       const a = await azure({});
@@ -67,6 +68,7 @@ export default async function handler(req, res) {
         return res.status(200).json({ error: 'Azure anahtarı reddedildi (' + a.status + ').' });
       }
       const n = a.json && a.json.NBest && a.json.NBest[0];
+      if (n && typeof n.Confidence === 'number') guven = n.Confidence;
       ref = temizle(n ? (n.Display || n.Lexical || '') : '');
       const duyulanHam = n ? String(n.Display || n.Lexical || '') : '';
       if (!/[\p{L}\p{N}]/u.test(ref.replace(/[\u0640\u064B-\u065F\u0670]/g, ''))) ref = '';
@@ -76,6 +78,9 @@ export default async function handler(req, res) {
       }
     }
 
+    if (guven !== null && guven < 0.4) {
+      return res.status(200).json({ error: 'Ne söylediğini net anlayamadım. Mikrofona yaklaşıp biraz daha yüksek sesle tekrar dene.', duyulan: ref, guven });
+    }
     const puanla = async (granularity) => {
       const cfg = { ReferenceText: ref, GradingSystem: 'HundredMark', Granularity: granularity, Dimension: 'Comprehensive', EnableMiscue: true };
       const h = Buffer.from(JSON.stringify(cfg)).toString('base64');
@@ -122,8 +127,8 @@ export default async function handler(req, res) {
     }));
     const ilk = zayif.slice(0, 2).map(w => w.word);
     let uyariMetni = '';
-    if (ilk.length > 0) uyariMetni = 'Dikkat et: ' + ilk.join(', ') + '. Şimdi doğru okunuşunu dinle.';
-    else if (words.length > 0) uyariMetni = 'Telaffuzun çok iyi, tebrikler.';
+    if (ilk.length > 0 && (guven === null || guven >= 0.6) && pa.PronScore >= 50) uyariMetni = 'Dikkat et: ' + ilk.join(', ') + '. Şimdi doğru okunuşunu dinle.';
+    else if (words.length > 0 && pa.PronScore >= 80) uyariMetni = 'Telaffuzun çok iyi, tebrikler.';
 
     return res.status(200).json({
       pronScore: Math.round(pa.PronScore || 0),
@@ -134,6 +139,7 @@ export default async function handler(req, res) {
       uyarilar,
       uyariMetni,
       uyariKelimeleri: uyariMetni.startsWith('Dikkat') ? ilk : [],
+      guven,
       okunanMetin: ref
     });
   } catch (err) {

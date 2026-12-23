@@ -1875,7 +1875,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
       setTelaffuzAcik(true);
       setTelaffuzSonuc({ info: "🎤 Söylemek istediğiniz kelimeyi veya cümleyi söyleyin (en fazla 10 sn)" });
 
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
 
       let mimeType = "";
       if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) mimeType = "audio/webm;codecs=opus";
@@ -1914,17 +1914,28 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
           const off = new OAC(1, Math.max(1, Math.ceil(decoded.duration * hedefHz)), hedefHz);
           const kaynak = off.createBufferSource();
           kaynak.buffer = decoded;
-          kaynak.connect(off.destination);
+          let tepeH = 0;
+          try { const ch0 = decoded.getChannelData(0); for (let i = 0; i < ch0.length; i++) { const a0 = Math.abs(ch0[i]); if (a0 > tepeH) tepeH = a0; } } catch (e) {}
+          const kazanc = tepeH > 0.02 ? Math.min(20, 0.85 / tepeH) : 1;
+          const gn = off.createGain();
+          gn.gain.value = kazanc;
+          kaynak.connect(gn);
+          gn.connect(off.destination);
+          window.__telaffuzSurum = "lo-kazanc-v3";
           kaynak.start(0);
           const rendered = await off.startRendering();
           const blob = encodeWAVData(rendered.getChannelData(0), hedefHz);
+          if (tepeH < 0.02) {
+            setTelaffuzSonuc({ error: "Ses neredeyse hiç algılanmadı. Mikrofon sessiz ya da kapalı olabilir; mikrofona yaklaş ve tekrar dene.", kayitBilgi: "Kayıt: " + decoded.duration.toFixed(1) + " sn, ses tepesi: %" + Math.round(tepeH * 100) });
+            return;
+          }
           let kayitBilgi = "";
           try {
-            const vv = rendered.getChannelData(0);
+            const vv = decoded.getChannelData(0);
             let top = 0, tepe = 0;
             for (let i = 0; i < vv.length; i++) { const a = Math.abs(vv[i]); top += vv[i] * vv[i]; if (a > tepe) tepe = a; }
             const rms = Math.sqrt(top / Math.max(1, vv.length));
-            kayitBilgi = "Kayıt: " + decoded.duration.toFixed(1) + " sn, format: " + mimeType + ", ses seviyesi: %" + (Math.round(rms * 1000) / 10) + ", tepe: %" + Math.round(tepe * 100);
+            kayitBilgi = "Kayıt: " + decoded.duration.toFixed(1) + " sn, format: " + mimeType + ", ses seviyesi: %" + (Math.round(rms * 1000) / 10) + ", tepe: %" + Math.round(tepe * 100) + ", kazanç: x" + kazanc.toFixed(1);
           } catch (e) {}
           const reader = new FileReader();
           reader.onloadend = async () => {
@@ -1949,7 +1960,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                 return;
               }
               const data = await res.json();
-              if (data && typeof data === "object") data.kayitBilgi = kayitBilgi;
+              if (data && typeof data === "object") data.kayitBilgi = kayitBilgi + (typeof data.guven === "number" ? ", güven: %" + Math.round(data.guven * 100) : "");
               setTelaffuzSonuc(data);
               if (data && data.uyariMetni) {
                 (async () => {
