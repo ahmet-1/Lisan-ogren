@@ -672,6 +672,32 @@ function kisikSes(b) {
   const m = /ses seviyesi: %([0-9.]+)/.exec(String(b || ""));
   return !!(m && parseFloat(m[1]) < 1);
 }
+function hedefKelimeleriBul(metin, mic) {
+  const temiz = String(metin || "").replace(/[*_`#>]/g, " ");
+  const sonuc = [];
+  const goruldu = new Set();
+  const ekle = (hedef, anlam) => {
+    const h = String(hedef || "").replace(/\s+/g, " ").trim().replace(/^[-–—:•·\s]+/, "").replace(/[-–—:•·.,;!?،؟\s]+$/, "");
+    if (!h || h.length > 50 || !/\p{L}/u.test(h) || goruldu.has(h)) return;
+    goruldu.add(h);
+    sonuc.push({ hedef: h, anlam: String(anlam || "").replace(/\s+/g, " ").trim().slice(0, 40) });
+  };
+  const rx = /(?:KEL[İIiı]ME|SAYI|HARF|C[ÜUüu]MLE)\s*\d*\s*[:：]\s*([^\n(]+?)\s*\(([^)\n]{0,60})\)/gi;
+  let m;
+  while ((m = rx.exec(temiz)) !== null && sonuc.length < 12) ekle(m[1], m[2]);
+  if (sonuc.length === 0) {
+    const d = String(mic || "").slice(0, 2).toLowerCase();
+    const aralik = (d === "ar" || d === "fa") ? /[\u0600-\u06FF](?:[\u0600-\u06FF\u0640 ]*[\u0600-\u06FF])?/g : (d === "he") ? /[\u0590-\u05FF](?:[\u0590-\u05FF ]*[\u0590-\u05FF])?/g : null;
+    if (aralik) {
+      (temiz.match(aralik) || []).forEach((x) => { if (sonuc.length < 12) ekle(x, ""); });
+    } else {
+      const tr = /["“”']([^"“”'\n]{2,50})["“”']/g;
+      let q;
+      while ((q = tr.exec(temiz)) !== null && sonuc.length < 12) ekle(q[1], "");
+    }
+  }
+  return sonuc;
+}
 function konusmaMetniTemizle(t) {
   return String(t || "")
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, " ")
@@ -1079,6 +1105,7 @@ function AuthModal({ilkMod, kapat, basari}) {
 }
 
 function DersEkrani({dilId, hoca, kul, kapat}) {
+  const [hedefSec, setHedefSec] = useState(null);
   const dil = DILLER.find(d=>d.id===dilId);
   // WhatsApp mantığı - önceki ders geçmişini yükle
   // WhatsApp mantığı - hoca+dil bazlı ders geçmişi yükle
@@ -1865,7 +1892,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
   const telaffuzTestiniBitir = () => {
     if (telaffuzBitirRef.current) telaffuzBitirRef.current();
   };
-  const telaffuzTesti = async (referenceText) => {
+  const telaffuzKaydet = async (referenceText) => {
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         setTelaffuzSonuc({ error: "Tarayıcınız mikrofon kaydını desteklemiyor." });
@@ -1873,7 +1900,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
       }
 
       setTelaffuzAcik(true);
-      setTelaffuzSonuc({ info: "🎤 Söylemek istediğiniz kelimeyi veya cümleyi söyleyin (en fazla 10 sn)" });
+      setTelaffuzSonuc({ info: referenceText ? "🎤 Şunu oku: " + referenceText + " (en fazla 10 sn)" : "🎤 Söylemek istediğiniz kelimeyi veya cümleyi söyleyin (en fazla 10 sn)" });
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
 
@@ -1948,7 +1975,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   audioBase64: base64,
-                  referenceText: "",
+                  referenceText: (referenceText || "").replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, ""),
                   language: seciliDil,
                   mimeType: 'audio/wav'
                 })
@@ -1961,6 +1988,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
               }
               const data = await res.json();
               if (data && typeof data === "object") data.kayitBilgi = kayitBilgi + (typeof data.guven === "number" ? ", güven: %" + Math.round(data.guven * 100) : "");
+              if (data && typeof data === "object") data.hedefli = !!referenceText;
               setTelaffuzSonuc(data);
               if (data && data.uyariMetni) {
                 (async () => {
@@ -1989,6 +2017,21 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
     }
   };
 
+
+  const telaffuzTesti = () => {
+    window.__telaffuzHedef = "lo-hedef-v4";
+    const son = [...msgs].reverse().find(m => m.r === "ai");
+    const liste = hedefKelimeleriBul(son ? son.t : "", dil?.mic || "");
+    setTelaffuzSonuc(null);
+    if (liste.length === 0) {
+      setHedefSec(null);
+      setTelaffuzAcik(true);
+      telaffuzKaydet("");
+      return;
+    }
+    setTelaffuzAcik(false);
+    setHedefSec(liste);
+  };
 
   const mikToggle = () => {
     sesliModRef.current = !konusmaRef.current;
@@ -2405,6 +2448,25 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
         </div>
       </div>
 
+      {hedefSec && (
+        <div id="lo-hedef-modal" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.85)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:20}}>
+          <div style={{background:K.card,borderRadius:18,padding:24,width:380,maxWidth:"100%",maxHeight:"80vh",overflowY:"auto",border:"1px solid "+K.bdr3}}>
+            <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+              <div style={{color:K.tx,fontSize:18,fontWeight:700}}>🎯 Hangisini okuyacaksın?</div>
+              <button onClick={()=>setHedefSec(null)} style={{background:"none",border:"none",color:K.tx4,fontSize:20,cursor:"pointer"}}>✕</button>
+            </div>
+            <div style={{color:K.tx3,fontSize:12,marginBottom:12}}>Hocanın son mesajından bir kelime seç, sonra sesli oku. Puan seçtiğin kelimeye göre verilir.</div>
+            {hedefSec.map((h,i)=>(
+              <button key={i} onClick={()=>{setHedefSec(null);setTelaffuzAcik(true);setTelaffuzSonuc(null);telaffuzKaydet(h.hedef);}}
+                style={{display:"block",width:"100%",textAlign:"left",background:"rgba(255,255,255,0.08)",border:"1px solid "+K.bdr,borderRadius:10,padding:"10px 12px",marginBottom:8,color:K.tx,fontSize:17,cursor:"pointer"}}>
+                {h.hedef}{h.anlam ? <span style={{color:K.tx3,fontSize:12}}>{"  —  " + h.anlam}</span> : null}
+              </button>
+            ))}
+            <button onClick={()=>{setHedefSec(null);setTelaffuzAcik(true);setTelaffuzSonuc(null);telaffuzKaydet("");}}
+              style={{display:"block",width:"100%",background:"transparent",border:"1px dashed "+K.bdr,borderRadius:10,padding:"10px 12px",color:K.tx2,fontSize:14,cursor:"pointer"}}>🎤 Serbest konuş (kendi kelimem)</button>
+          </div>
+        </div>
+      )}
       {telaffuzAcik && (
         <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.85)",display:"flex",
           alignItems:"center",justifyContent:"center",zIndex:9999,padding:20}}>
@@ -2486,7 +2548,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                     )}
                     {telaffuzSonuc.okunanMetin && (
                       <div id="lo-duyulan-v2" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,background:"rgba(255,255,255,0.06)",borderRadius:8,padding:"8px 10px",marginBottom:10}}>
-                        <div style={{color:K.tx2,fontSize:13}}>Duyduğum: <b>{telaffuzSonuc.okunanMetin}</b></div>
+                        <div style={{color:K.tx2,fontSize:13}}>{telaffuzSonuc.hedefli ? "Okunacak" : "Duyduğum"}: <b>{telaffuzSonuc.okunanMetin}</b></div>
                         <button onClick={()=>sesliOku(telaffuzSonuc.okunanMetin, hoca.id, dil?.mic || "ar-SA", {engine:"azure", hiz:0.8})} style={{background:"none",border:"none",cursor:"pointer",fontSize:18}}>🔊</button>
                       </div>
                     )}

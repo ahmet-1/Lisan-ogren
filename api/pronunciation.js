@@ -123,7 +123,7 @@ export default async function handler(req, res) {
       word: w.word,
       puan: w.accuracyScore,
       ipucu: w.durum === 'atlanmis' ? 'Bu kelime duyulmadı, tekrar söyle.'
-        : (w.enZayif ? '"' + w.enZayif.ses + '" sesini daha net çıkar.' : 'Kelimeyi daha net ve tam söyle.')
+        : (w.enZayif && w.enZayif.ses ? '"' + w.enZayif.ses + '" sesini daha net çıkar.' : 'Kelimeyi daha net ve tam söyle.')
     }));
     const ilk = zayif.slice(0, 2).map(w => w.word);
     let uyariMetni = '';
