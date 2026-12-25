@@ -34,7 +34,7 @@ const ELEVEN_DILLER = new Set(String(process.env.ELEVEN_DILLER || 'ar,en,tr,de,f
 const ELEVEN_MODELLER = new Set(['eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_multilingual_v2']);
 
 const SESLER = {
-  ar: { f: ['ar-SA-ZariyahNeural', 'ar-EG-SalmaNeural', 'ar-AE-FatimaNeural'], m: ['ar-SA-HamedNeural', 'ar-EG-ShakirNeural', 'ar-AE-HamdanNeural'] },
+  ar: { f: ['ar-SA-ZariyahNeural'], m: ['ar-SA-HamedNeural'] },
   en: { f: ['en-US-JennyNeural', 'en-US-AriaNeural', 'en-GB-SoniaNeural', 'en-AU-NatashaNeural'], m: ['en-US-GuyNeural', 'en-US-DavisNeural', 'en-GB-RyanNeural', 'en-AU-WilliamNeural'] },
   tr: { f: ['tr-TR-EmelNeural'], m: ['tr-TR-AhmetNeural'] },
   de: { f: ['de-DE-KatjaNeural', 'de-DE-AmalaNeural', 'de-AT-IngridNeural'], m: ['de-DE-ConradNeural', 'de-DE-KillianNeural', 'de-AT-JonasNeural'] },
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
-  res.setHeader('X-Ses-Surum', '4');
+  res.setHeader('X-Ses-Surum', '5');
   res.setHeader('X-Api-Surum', '2');
   const oturumBilgi = oturum(req);
   if (!oturumBilgi) return res.status(401).json({ error: 'Giriş gerekli' });
