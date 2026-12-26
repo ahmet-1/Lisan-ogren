@@ -32,7 +32,7 @@ function sifreHashle(sifre) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("X-Reset-Surum", "2");
+  res.setHeader("X-Reset-Surum", "3");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.SESSION_SECRET) return res.status(500).json({ error: "Sunucu ayarı eksik" });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "bilinmiyor";
@@ -77,7 +77,7 @@ export default async function handler(req, res) {
         const j = await r.json().catch(() => ({}));
         console.error("Resend hatasi:", r.status, j && j.message);
         const alan = r.status === 403 || /testing emails|verify a domain/i.test(String((j && j.message) || ""));
-        return res.status(alan ? 503 : 502).json({ error: alan ? "E-posta servisi şu an tüm adreslere açık değil. Lütfen destek ile iletişime geçin." : "E-posta gönderilemedi, lütfen biraz sonra tekrar deneyin." });
+        return res.status(alan ? 503 : 502).json({ error: alan ? "E-posta ile şifre sıfırlama henüz her adrese açık değil. hizlidil.destek@gmail.com adresine yazın, şifrenizi yenileyelim." : "E-posta gönderilemedi, lütfen biraz sonra tekrar deneyin." });
       }
       return res.status(200).json({ ok: true });
     }
