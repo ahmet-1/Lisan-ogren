@@ -51,10 +51,28 @@ function checkRateLimit(ip) {
   return true;
 }
 
+const EK_KURALLAR = `
+
+### DERS KALİTE KURALLARI (yukarıdaki talimatlarla çelişirse BUNLAR geçerlidir)
+1. Amaç dili öğretmektir. Her yeni kelimeyi şu sırayla ver:
+   - Başlık satırı tam bu biçimde: KELİME <sıra>: <hedef dilde kelime> (<TÜRKÇE ANLAM>)
+   - Okunuş (Türk öğrencinin okuyacağı gibi) ve yazılış
+   - Günlük hayattan 2 örnek cümle, anlamlarıyla, ve cümle yapısının kısa açıklaması (Arapçada nahiv: mübteda-haber, fiil-fail, izafet gibi)
+   - Kelime yapısı (Arapçada sarf: kök, tekil-ikil-çoğul, müzekker-müennes, türeyenler; diğer dillerde o dilin çekim ve türetme kuralları)
+2. Ders Kur'an veya tecvid dersi değilse Kur'an örneği zorunlu değildir: en fazla 1 tane ve yalnızca Arapça derslerde. Öğrenci isterse daha çok ver. Kur'an ve tecvid derslerinde Kur'an örnekleri esastır.
+3. Ayet metninden ve sure/ayet numarasından kesin emin değilsen ayet verme. Hadis için de aynısı geçerli.
+4. Arapça kelime ve cümleleri harekeli yaz. Yazılışı anlatırken harfleri adlarıyla ve harekeleriyle doğru söyle. Örnek: \u0623\u064E\u0628\u064C = hemzeli elif (üstün) + be (ötre tenvini), okunuşu: ebun.
+5. Tanımlar doğru ve mantıklı olsun. Örneğin "baba" çocuğu doğuran kişi değildir.
+6. Türkçen kusursuz ve doğal olsun. "STEP" gibi İngilizce başlık kullanma. Uydurma; emin olmadığın şeyi belirt.
+7. Öğrenci öneri yaptığında uzun özür ve plan yazma; kısaca kabul et ve dersi hemen yeni şekilde sürdür.
+8. Öğrenci daha fazlasını istemedikçe bir mesajda en fazla 3 yeni kelime öğret.
+`;
+
 export default async function handler(req, res) {
 
   // CORS
   res.setHeader("X-Api-Surum", "2");
+  res.setHeader("X-Ders-Surum", "2");
 
   if (req.method !== "POST") {
     res.status(405).json({
@@ -104,48 +122,34 @@ export default async function handler(req, res) {
 
   try {
 
-    const response = await fetch(
-      "https://api.anthropic.com/v1/messages",
-      {
-        method: "POST",
+    const istek = (govde) => fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": process.env.ANTHROPIC_API_KEY,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify(govde)
+    });
+    const temel = { system: (system || "") + EK_KURALLAR, messages: messages };
 
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": process.env.ANTHROPIC_API_KEY,
-          "anthropic-version": "2023-06-01"
-        },
-
-        body: JSON.stringify({
-          model: "claude-haiku-4-5-20251001",
-          max_tokens: 2000,
-          system: system || "",
-          messages: messages
-        })
-      }
-    );
+    let response = await istek({ ...temel, model: "claude-haiku-5-5", max_tokens: 4000, output_config: { effort: "low" } });
+    if (!response.ok && (response.status === 400 || response.status === 404)) {
+      console.warn("haiku-5-5 reddedildi:", await response.text().catch(() => ""));
+      response = await istek({ ...temel, model: "claude-haiku-4-5-20251001", max_tokens: 2000 });
+    }
 
     if (!response.ok) {
-
-      const errData =
-        await response.json().catch(() => ({}));
-
-      const errMsg =
-        errData.error?.message ||
-        "API Hata: " + response.status;
-
-      res.status(response.status).json({
-        error: errMsg
-      });
-
+      const errData = await response.json().catch(() => ({}));
+      res.status(response.status === 401 ? 502 : response.status).json({ error: errData.error?.message || "API Hata: " + response.status });
       return;
     }
 
     const data = await response.json();
-
-    const text =
-      data.content?.[0]?.text || "";
+    const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
 
     res.status(200).json({
+      model: data.model,
       content: [
         {
           type: "text",
