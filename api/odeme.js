@@ -1,0 +1,82 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const PLANLAR = { a: ["Aylık Plan", 349], alt: ["6 Aylık Plan", 1490], y: ["Yıllık Plan", 2490] };
+
+function oturum(req) {
+  const baslik = String(req.headers.authorization || "");
+  const jeton = baslik.startsWith("Bearer ") ? baslik.slice(7) : "";
+  const [govde, imza] = jeton.split(".");
+  if (!govde || !imza || !process.env.SESSION_SECRET) return null;
+  const beklenen = createHmac("sha256", process.env.SESSION_SECRET).update(govde).digest("base64url");
+  const a = Buffer.from(imza), b = Buffer.from(beklenen);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const y = JSON.parse(Buffer.from(govde, "base64url").toString());
+    return y.exp > Date.now() && (y.role === "admin" || y.role === "user") ? y : null;
+  } catch (e) { return null; }
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const s = oturum(req);
+  if (!s) return res.status(401).json({ error: "Giriş gerekli" });
+  const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
+  const h = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
+  const admin = s.role === "admin";
+  const db = async (yol, opt = {}) => {
+    const r = await fetch(SB + "/rest/v1/" + yol, { ...opt, headers: { ...h, ...(opt.headers || {}) } });
+    if (!r.ok) throw new Error(r.status + " " + (await r.text()));
+    const t = await r.text();
+    return t ? JSON.parse(t) : null;
+  };
+  try {
+    if (req.method === "GET") {
+      const a = (await db("odeme_ayar?id=eq.1"))[0] || {};
+      const cevap = { ayar: { iban: a.iban || "", acName: a.ac_name || "", bank: a.bank || "" } };
+      if (admin) {
+        const bekleyen = await db("odemeler?d=eq.bekle&order=id.desc&limit=20");
+        cevap.odemeler = bekleyen.map((o) => ({ ...o, tarih: new Date(o.created_at).toLocaleDateString("tr-TR") }));
+      }
+      return res.status(200).json(cevap);
+    }
+    if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+    const b = req.body || {};
+
+    if (b.action === "bildir") {
+      if (admin) return res.status(400).json({ error: "Bu işlem üye hesabıyla yapılır" });
+      const plan = PLANLAR[b.plan];
+      if (!plan) return res.status(400).json({ error: "Geçersiz plan" });
+      const dekont = typeof b.dekont === "string" && b.dekont.startsWith("data:image/") && b.dekont.length < 1500000 ? b.dekont : null;
+      const u = (await db("kullanicilar?id=eq." + encodeURIComponent(s.sub) + "&select=id,ad,email"))[0];
+      if (!u) return res.status(404).json({ error: "Üye bulunamadı" });
+      const var_ = await db("odemeler?user_id=eq." + encodeURIComponent(u.id) + "&d=eq.bekle&select=id");
+      if (var_.length) return res.status(409).json({ error: "Onay bekleyen bir bildiriminiz zaten var." });
+      await db("odemeler", { method: "POST", body: JSON.stringify({ user_id: u.id, ad: u.ad, email: u.email, plan: plan[0], tutar: plan[1], dekont }) });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (!admin) return res.status(403).json({ error: "Yetkisiz" });
+
+    if (b.action === "ayar") {
+      await db("odeme_ayar", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify({ id: 1, iban: String(b.iban || "").trim(), ac_name: String(b.acName || "").trim(), bank: String(b.bank || "").trim() }) });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === "onayla") {
+      if (!/^\d+$/.test(String(b.id))) return res.status(400).json({ error: "Geçersiz id" });
+      const o = (await db("odemeler?id=eq." + b.id + "&d=eq.bekle&select=id,user_id,plan,tutar"))[0];
+      if (!o) return res.status(404).json({ error: "Bekleyen ödeme bulunamadı" });
+      const u = (await db("kullanicilar?id=eq." + o.user_id + "&select=odeme"))[0];
+      if (!u) return res.status(404).json({ error: "Üye bulunamadı" });
+      const toplam = (parseInt(String(u.odeme || "0").replace(/[^0-9]/g, ""), 10) || 0) + o.tutar;
+      await db("kullanicilar?id=eq." + o.user_id, { method: "PATCH", body: JSON.stringify({ plan: o.plan, durum: "Aktif", odeme: "₺" + toplam }) });
+      await db("odemeler?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ d: "ok" }) });
+      return res.status(200).json({ ok: true });
+    }
+    return res.status(400).json({ error: "Geçersiz işlem" });
+  } catch (e) {
+    console.error("odeme:", e.message);
+    return res.status(500).json({ error: "Sunucu hatası" });
+  }
+}

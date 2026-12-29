@@ -2593,6 +2593,13 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
 function AdminPanel({kapat, admCikis, setDers, kul}) {
   const [sekme, setSekme] = useState("dash");
   const [cfg, setCfg] = useState(getA());
+  const [sunucuOde, setSunucuOde] = useState([]);
+  const odemeCek = () => fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{
+    if(!d) return;
+    setSunucuOde(d.odemeler||[]);
+    if(d.ayar&&d.ayar.iban){ setA({...getA(),...d.ayar}); setCfg(s=>({...s,...d.ayar})); }
+  }).catch(()=>{});
+  useEffect(()=>{ odemeCek(); },[]);
   const [secilenKullanici, setSecilenKullanici] = useState(null);
   const [kulArama, setKulArama] = useState("");
   const [kayd, setKayd] = useState(false);
@@ -2622,26 +2629,19 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
     }).catch(()=>{});
   },[]);
 
-  const kullaniciListesi = cfg.users||[]; const ode = cfg.pays||[];
+  const kullaniciListesi = cfg.users||[]; const ode = sunucuOde;
   const toplam=kullaniciListesi.length; const aktif=kullaniciListesi.filter(u=>u.durum==="Aktif").length;
   const deneme=kullaniciListesi.filter(u=>u.durum==="Deneme").length;
   const bekl=(ode).filter(o=>o.d==="bekle").length;
   const gelir=kullaniciListesi.reduce((t,u)=>{const n=parseInt((u.odeme||"0").replace(/[^0-9]/g,""));return t+(isNaN(n)?0:n);},0);
 
-  const onayOde = id => {
-    const o=ode.find(x=>x.id===id); if(!o)return;
-    const yeniUsers = kullaniciListesi.map(u=>u.email===o.email?{...u,plan:o.plan,durum:"Aktif",
-      odeme:"₺"+(parseInt((u.odeme||"0").replace(/[^0-9]/g,""))+(o.tutar||299))}:u);
-    kaydet({...cfg,
-      pays:ode.map(x=>x.id===id?{...x,d:"ok"}:x),
-      users:yeniUsers
-    });
-    // Supabase'e de guncelle
-    const guncellenenKul = yeniUsers.find(u=>u.email===o.email);
-    if(guncellenenKul){
-      fetch("/api/users",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(guncellenenKul)}).catch(()=>{});
-    }
+  const onayOde = async id => {
+    const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"onayla",id})}).catch(()=>null);
+    if(!r||!r.ok){ alert("Onaylanamadı, tekrar deneyin."); return; }
+    await odemeCek();
+    const liste = await fetch("/api/users").then(x=>x.ok?x.json():null).catch(()=>null);
+    if(liste){ setA({...getA(),users:liste}); setCfg(s=>({...s,users:liste})); }
+    alert("Üyelik açıldı.");
   };
 
   const hediye = () => {
@@ -3167,7 +3167,11 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
             </button>
           </div>
           <div style={{display:"flex",alignItems:"center",gap:14}}>
-            <button onClick={()=>kaydet(cfg)} style={{...bG,padding:"13px 28px",fontSize:20}}>💾 Kaydet</button>
+            <button onClick={async()=>{
+              kaydet(cfg);
+              const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ayar",iban:cfg.iban||"",acName:cfg.acName||"",bank:cfg.bank||""})}).catch(()=>null);
+              if(!r||!r.ok) alert("IBAN sunucuya kaydedilemedi!");
+            }} style={{...bG,padding:"13px 28px",fontSize:20}}>💾 Kaydet</button>
             {kayd&&<div style={{color:K.gL,fontSize:16,fontWeight:600}}>✅ Kaydedildi!</div>}
           </div>
         </>}
@@ -3253,6 +3257,13 @@ export default function App() {
   const [adHata, setAdHata] = useState("");
   const [adUnuttu, setAdUnuttu] = useState(false);
   const [odePlan, setOdePlan] = useState(null);
+  const [, setAyarSurum] = useState(0);
+  useEffect(()=>{
+    if(!odePlan) return;
+    fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{
+      if(d&&d.ayar){ setA({...getA(),...d.ayar}); setAyarSurum(n=>n+1); }
+    }).catch(()=>{});
+  },[odePlan]);
   const [pwaPrompt, setPwaPrompt] = useState(null);
   const [users, setUsers] = useState([]);
 
@@ -3899,7 +3910,15 @@ const kulGiris = u => {
                     if (!file) return;
                     const reader = new FileReader();
                     reader.onload = ev => {
-                      window._dekontBase64 = ev.target.result;
+                      const resim = new Image();
+                      resim.onload = () => {
+                        const oran = Math.min(1, 1200/Math.max(resim.width,resim.height));
+                        const tuval = document.createElement("canvas");
+                        tuval.width = Math.round(resim.width*oran); tuval.height = Math.round(resim.height*oran);
+                        tuval.getContext("2d").drawImage(resim,0,0,tuval.width,tuval.height);
+                        window._dekontBase64 = tuval.toDataURL("image/jpeg",0.7);
+                      };
+                      resim.src = ev.target.result;
                       document.getElementById("dekontOnizleme").src = ev.target.result;
                       document.getElementById("dekontOnizleme").style.display = "block";
                       document.getElementById("dekontLabel").textContent = file.name;
@@ -3910,18 +3929,17 @@ const kulGiris = u => {
                 <img id="dekontOnizleme" style={{display:"none",width:"100%",marginTop:8,borderRadius:6,maxHeight:120,objectFit:"cover"}}/>
               </label>
             </div>
-            <button onClick={()=>{
-              const a=getA();
-              const ny={id:Date.now(),ad:kul?.ad||"",email:kul?.email||"",tutar:odePlan.tutar||0,
-                plan:odePlan.ad,tarih:new Date().toLocaleDateString("tr-TR"),d:"bekle",
-                dekont:window._dekontBase64||null};
-              setA({...a,pays:[...(a.pays||[]),ny]});
+            <button onClick={async()=>{
+              const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({action:"bildir",plan:odePlan.id,dekont:window._dekontBase64||null})}).catch(()=>null);
+              const d = r ? await r.json().catch(()=>({})) : {};
+              if(!r||!r.ok){ alert(d.error||"Bildirim gönderilemedi, tekrar deneyin."); return; }
               window._dekontBase64 = null;
-              alert("✅ Bildiriminiz alındı!\nAdmin onayından sonra (max 2 saat) üyeliğiniz aktifleşir.\nSorularınız için iletişim sayfasından ulaşabilirsiniz.");
+              alert("✅ Bildiriminiz alındı!\nKontrol edildikten sonra üyeliğiniz açılır.");
               setOdePlan(null);
-            }} disabled={!window._dekontBase64} style={{width:"100%",padding:12,background:window._dekontBase64?"linear-gradient(135deg,"+K.g2+","+K.t2+")":"#555",
-              color:"#fff",border:"none",borderRadius:10,cursor:window._dekontBase64?"pointer":"not-allowed",fontWeight:700,fontSize:14}}>
-              {window._dekontBase64 ? "✓ Havaleyi Yaptım, Bildir" : "Önce Dekont Yükleyin"}
+            }} style={{width:"100%",padding:12,background:"linear-gradient(135deg,"+K.g2+","+K.t2+")",
+              color:"#fff",border:"none",borderRadius:10,cursor:"pointer",fontWeight:700,fontSize:14}}>
+              ✓ Havaleyi Yaptım, Bildir
             </button>
           </div>
         </div>
