@@ -29,6 +29,7 @@ function sinirli(anahtar, adet, sureMs) {
 
 export default async function handler(req, res) {
   res.setHeader("X-Api-Surum", "2");
+  res.setHeader("X-Senk-Surum", "1");
 
   const SUPA_URL = process.env.SUPABASE_URL;
   const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -95,8 +96,8 @@ export default async function handler(req, res) {
         "&hoca_id=eq." +
         encodeURIComponent(String(hocaId)) +
         "&select=id,client_id,role,content,created_at" +
-        "&order=created_at.asc,id.asc" +
-        "&limit=5000";
+        "&order=created_at.desc,id.desc" +
+        "&limit=1000";
 
       const response = await fetch(url, {
         headers
@@ -114,7 +115,7 @@ export default async function handler(req, res) {
 
       const data = await response.json();
 
-      const sonuc = (data || [])
+      const sonuc = (data || []).reverse()
         .filter(message =>
           message &&
           typeof message.role === "string" &&

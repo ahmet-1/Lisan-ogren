@@ -336,7 +336,7 @@ async function loadMsgsFromDB(userId, dilId, hocaId) {
     const res = await fetch("/api/messages?userId=" + encodeURIComponent(userId) + "&dilId=" + encodeURIComponent(dilId) + "&hocaId=" + encodeURIComponent(hocaId));
     if (!res.ok) return null;
     const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return null;
+    if (!Array.isArray(data)) return null;
     return data;
   } catch { return null; }
 }
@@ -393,6 +393,26 @@ const getDG = (uid,did) => DB.g("dg_"+uid+"_"+did) || [];
 const setDG = (uid,did,d) => DB.s("dg_"+uid+"_"+did,d);
 const getSV = (uid,did) => DB.g("sv_"+uid+"_"+did) || "A1";
 const setSV = (uid,did,sv) => DB.s("sv_"+uid+"_"+did,sv);
+
+// Sunucudaki ders geçmişini ve seviyeyi bu cihaza al
+const dersleriEsitle = async (uid) => {
+  const r = await fetch("/api/dersler?userId="+uid);
+  if(!r.ok) return null;
+  const liste = await r.json();
+  if(!Array.isArray(liste)) return null;
+  const gruplu = {};
+  [...liste].reverse().forEach(d=>{
+    (gruplu[d.dil_id]=gruplu[d.dil_id]||[]).push({id:d.id,tarih:d.tarih,hoca:d.hoca_ad,hocaId:d.hoca_id,
+      seviye:d.seviye,kategori:d.kategori,sure:d.sure,dilMod:d.dil_mod,ozet:d.ozet});
+  });
+  Object.keys(gruplu).forEach(did=>{
+    const g = gruplu[did];
+    setDG(uid,did,g);
+    const enYuksek = Math.max(Math.min(Math.floor(g.length/5),SEVIYELER.length-1), ...g.map(x=>SEVIYELER.indexOf(x.seviye)));
+    setSV(uid,did,SEVIYELER[Math.max(enYuksek,0)]);
+  });
+  return gruplu;
+};
 
 // SINAV SİSTEMİ - her 10 derste mid-exam, her 20 derste final-exam
 const getSinavDurumu = (uid, did) => {
@@ -1236,6 +1256,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
 
     let aktif = true;
     let calisiyor = false;
+    let sonTekrar = 0;
 
     const senkronizeEt = async () => {
       if (calisiyor) return;
@@ -1250,6 +1271,14 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
         );
 
         if (!aktif || !Array.isArray(dbMsgs)) return;
+
+        if (DERS_KEY && Date.now() - sonTekrar > 10000) {
+          let yerel = [];
+          try { yerel = JSON.parse(localStorage.getItem(DERS_KEY) || "[]"); } catch {}
+          const sunucuda = new Set(dbMsgs.map(m => String(m.id)));
+          const eksik = yerel.filter(m => m && m.id && m.t && !String(m.id).startsWith("db_") && !sunucuda.has(String(m.id)));
+          if (eksik.length) { sonTekrar = Date.now(); saveMsgsToDB(uid, dilId, hoca.id, eksik.slice(-200)); }
+        }
 
         setMsgs(mevcut => {
           const birlesik = mesajlariBirleştir(
@@ -1379,6 +1408,26 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
   const konusmaRef = useRef(false);
   const sesliModRef = useRef(false);
   const baslangic = useRef(Date.now());
+
+  useEffect(() => {
+    if(!kul?.id) return;
+    dersleriEsitle(String(kul.id)).then(g=>{ if(g&&g[dilId]) setSeviye(getSV(kul.id,dilId)); }).catch(()=>{});
+  }, []);
+
+  const yazilanSayi = msgs.filter(m=>m.r==="user" && new Date(m.createdAt||0).getTime()>=baslangic.current).length;
+  useEffect(() => {
+    if(!dilMod || !yazilanSayi) return;
+    const userId = kul?.id ? String(kul.id) : "admin";
+    const gecmis = getDG(userId,dilId);
+    const i = gecmis.findIndex(x=>x.hocaId===hoca.id&&x.kategori===kategori&&x.seviye===seviye);
+    const ders = {id:i>=0?gecmis[i].id:Date.now(),tarih:new Date().toLocaleDateString("tr-TR"),
+      hoca:hoca.ad,hocaId:hoca.id,dilMod,kategori,seviye,
+      sure:Math.max(Math.floor((Date.now()-baslangic.current)/60000),1),
+      ozet:msgs.filter(m=>m.r==="user").slice(-1)[0]?.t||""};
+    setDG(userId,dilId, i>=0 ? gecmis.map((x,n)=>n===i?ders:x) : [...gecmis,ders]);
+    fetch("/api/dersler",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({...ders,userId,dilId,hocaAd:hoca.ad})}).catch(()=>{});
+  }, [yazilanSayi]);
 
   useEffect(() => {
     if (kul?.plan==="Deneme") {
@@ -2057,7 +2106,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
     const gercekDers = msgs.filter(m=>m.r==="user").length >= 1;
     const userId2 = kul?.id ? String(kul.id) : "admin";
     if (dilMod && gercekDers) {
-      const dersSayisi = getDG(userId2, dilId).length + 1;
+      const dersSayisi = getDG(userId2, dilId).length;
       if (kul?.id && dersSayisi % 20 === 0) {
         setTimeout(()=>setSinavEkrani("final"), 500);
       } else if (kul?.id && dersSayisi % 10 === 0) {
@@ -2085,7 +2134,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
       }).catch(()=>{});
       // Mesajlar artık her gönderimde anında Supabase'e kaydediliyor.
       // Ders kapatılırken bütün geçmiş tekrar POST edilmez.
-      const idx = Math.min(Math.floor((gecmis.length+1)/5), SEVIYELER.length-1);
+      const idx = Math.min(Math.floor(gecmis.length/5), SEVIYELER.length-1);
       const yeniSv = SEVIYELER[idx];
       setSV(userId,dilId,yeniSv);
       if (yeniSv!==seviye) alert("🎉 Tebrikler! "+yeniSv+" seviyesine ulaştınız!");
@@ -3188,23 +3237,7 @@ export default function App() {
   useEffect(()=>{
     // Supabase'den ders geçmişini yükle
     if(kul?.id){
-      fetch("/api/dersler?userId="+kul.id).then(r=>r.json()).then(dersler=>{
-        if(dersler && dersler.length > 0){
-          const gruplu = {};
-          dersler.forEach(d=>{
-            if(!gruplu[d.dil_id]) gruplu[d.dil_id]=[];
-            gruplu[d.dil_id].push({
-              id:d.id, tarih:d.tarih, hoca:d.hoca_ad, hocaId:d.hoca_id,
-              seviye:d.seviye, kategori:d.kategori, sure:d.sure, dilMod:d.dil_mod, ozet:d.ozet
-            });
-          });
-          setSbDersler(gruplu);
-          // localStorage'a da kaydet
-          Object.keys(gruplu).forEach(dilId=>{
-            setDG(String(kul.id), dilId, gruplu[dilId]);
-          });
-        }
-      }).catch(()=>{});
+      dersleriEsitle(String(kul.id)).then(g=>{ if(g) setSbDersler(g); }).catch(()=>{});
     }
   },[kul?.id]);
 
