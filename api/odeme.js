@@ -19,7 +19,7 @@ function oturum(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Odeme-Surum", "3");
+  res.setHeader("X-Odeme-Surum", "4");
   const s = oturum(req);
   if (!s) return res.status(401).json({ error: "Giriş gerekli" });
   const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -46,6 +46,8 @@ export default async function handler(req, res) {
         let bitis = 0;
         for (const o of liste) bitis = Math.max(bitis, Date.parse(o.created_at)) + (GUN[o.plan] || 30) * 86400000;
         cevap.bitis = bitis;
+        const son = (await db("odemeler?user_id=eq." + id + "&order=id.desc&limit=1&select=id,d"))[0];
+        cevap.red = son && son.d === "red" ? son.id : 0;
         if (bitis && bitis < Date.now()) await db("kullanicilar?id=eq." + id + "&durum=eq.Aktif", { method: "PATCH", body: JSON.stringify({ durum: "Süresi Doldu" }) });
       }
       return res.status(200).json(cevap);
@@ -73,6 +75,15 @@ export default async function handler(req, res) {
     if (b.action === "ayar") {
       await db("odeme_ayar", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
         body: JSON.stringify({ id: 1, iban: String(b.iban || "").trim(), ac_name: String(b.acName || "").trim(), bank: String(b.bank || "").trim() }) });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === "reddet") {
+      if (!/^\d+$/.test(String(b.id))) return res.status(400).json({ error: "Geçersiz id" });
+      const o = (await db("odemeler?id=eq." + b.id + "&d=eq.bekle&select=id,email"))[0];
+      if (!o) return res.status(404).json({ error: "Bekleyen ödeme bulunamadı" });
+      await db("odemeler?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ d: "red" }) });
+      if (o.email) await gonder(o.email, "Ödeme bildiriminiz onaylanmadı - Lisan Öğren", "<p>Gönderdiğiniz dekont doğrulanamadı. Lütfen doğru dekontu uygulamadan tekrar yükleyin.</p><p>Soru için: hizlidil.destek@gmail.com</p>").catch((e) => console.error("mail:", e.message));
       return res.status(200).json({ ok: true });
     }
 

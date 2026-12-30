@@ -2923,6 +2923,12 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                   )}
                   {!o.dekont && <span style={{color:K.tx4,fontSize:10}}>Dekont yok</span>}
                   <button onClick={()=>onayOde(o.id)} style={bG}>✓ Onayla</button>
+                  <button onClick={async()=>{
+                    if(!window.confirm("Bu ödeme bildirimi reddedilsin mi? Üyeye bildirilecek.")) return;
+                    const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reddet",id:o.id})}).catch(()=>null);
+                    if(!r||!r.ok){ alert("Reddedilemedi, tekrar deneyin."); return; }
+                    await odemeCek(); alert("Reddedildi.");
+                  }} style={{...bG,background:"#c62828"}}>✕ Reddet</button>
                 </div>
               </div>
             ))}
@@ -3316,9 +3322,10 @@ const kulGiris = u => {
   };
 
   const [bitis, setBitis] = useState(0);
+  const [red, setRed] = useState(0);
   useEffect(()=>{
-    setBitis(0);
-    if(kul?.id) fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>setBitis(d?.bitis||0)).catch(()=>{});
+    setBitis(0); setRed(0);
+    if(kul?.id) fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{ setBitis(d?.bitis||0); if(d?.red && localStorage.getItem("red_gorulen")!==String(d.red)) setRed(d.red); }).catch(()=>{});
   },[kul?.id]);
   const denemeBas = kul?.durum==="Deneme" ? (String(kul.trial_start||"").includes("T") ? new Date(kul.trial_start).getTime() : parseInt(kul.trial_start||kul.trialStart)||0) : 0;
   const kalanGun = denemeBas ? Math.ceil(5 - (Date.now()-denemeBas)/86400000) : 0;
@@ -3906,6 +3913,9 @@ const kulGiris = u => {
 
       {kalanGun>0&&kalanGun<=3&&!odePlan&&<button onClick={()=>git("fiyat")} style={{position:"fixed",bottom:12,left:12,right:12,zIndex:7000,background:"#f2c14e",color:"#222",border:"none",borderRadius:10,padding:12,fontWeight:700,cursor:"pointer"}}>
         {kalanGun===1?"Denemenizin son günü!":"Denemenizin bitmesine "+kalanGun+" gün kaldı."} Planları gör →</button>}
+      {red>0&&!odePlan&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8100,background:"#b71c1c",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
+        Ödeme bildiriminiz onaylanmadı. Lütfen doğru dekontu tekrar yükleyin.{" "}
+        <button onClick={()=>{ localStorage.setItem("red_gorulen",String(red)); setRed(0); git("fiyat"); }} style={{marginLeft:8}}>Planlara git</button></div>}
       {sureUyari&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8000,background:"#1b5e20",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
         Kullanım süreniz bitti. Ders geçmişiniz silinmedi; size uygun planı seçin. <button onClick={()=>setSureUyari(false)} style={{marginLeft:8}}>✕</button></div>}
       {odePlan&&(
