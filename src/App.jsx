@@ -1093,7 +1093,7 @@ function AuthModal({ilkMod, kapat, basari}) {
               <input type="checkbox" checked={f.onay} onChange={e=>setF(p=>({...p,onay:e.target.checked}))}
                 style={{marginTop:2,width:15,height:15,accentColor:K.gL}}/>
               <span style={{color:K.tx3,fontSize:12,lineHeight:1.6}}>
-                Platform hizmet kalitesi kontrolleri kapsamındaki denetim uygulamalarını ve gizlilik politikasını okudum, kabul ediyorum.
+                Platform hizmet kalitesi kontrolleri kapsamındaki denetim uygulamalarını ve gizlilik politikasını okudum, kabul ediyorum. <a href="/aydinlatma.html" target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()} style={{textDecoration:"underline"}}>Aydınlatma metnini oku</a>
               </span>
             </label>
             {h.onay && <div style={{color:K.errL,fontSize:10,marginTop:4}}>{h.onay}</div>}
@@ -2325,7 +2325,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
     <div style={{position:"fixed",inset:0,background:K.bg,display:"flex",flexDirection:"column",zIndex:8000}}>
       <style>{".nk{animation:nk 1s var(--d,0s) infinite}@keyframes nk{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}@keyframes tt{0%,100%{opacity:1}50%{opacity:.4}}"}</style>
       <div style={{background:"rgba(27,94,32,0.2)",padding:"4px 16px",fontSize:11,color:K.gL,textAlign:"center",borderBottom:"1px solid "+K.g2+"44"}}>
-        🔒 Platform hizmet kalitesi kapsamında denetlenebilir — Kayıt yapılmaz
+        🔒 Platform hizmet kalitesi kapsamında Dersler kaydedilir ve denetlenebilir
       </div>
       <div style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",
         background:"linear-gradient(135deg,"+dil.renk+"ee,"+dil.renk+"99)",borderBottom:"2px solid "+dil.vurgu}}>
