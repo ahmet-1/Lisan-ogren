@@ -1,3 +1,4 @@
+import { gonder } from "./_mail.js";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 const PLANLAR = { a: ["Aylık Plan", 349], alt: ["6 Aylık Plan", 1490], y: ["Yıllık Plan", 2490] };
@@ -18,6 +19,7 @@ function oturum(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Odeme-Surum", "2");
   const s = oturum(req);
   if (!s) return res.status(401).json({ error: "Giriş gerekli" });
   const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -47,11 +49,13 @@ export default async function handler(req, res) {
       const plan = PLANLAR[b.plan];
       if (!plan) return res.status(400).json({ error: "Geçersiz plan" });
       const dekont = typeof b.dekont === "string" && b.dekont.startsWith("data:image/") && b.dekont.length < 1500000 ? b.dekont : null;
+      if (!dekont) return res.status(400).json({ error: "Dekont fotoğrafı zorunludur." });
       const u = (await db("kullanicilar?id=eq." + encodeURIComponent(s.sub) + "&select=id,ad,email"))[0];
       if (!u) return res.status(404).json({ error: "Üye bulunamadı" });
       const var_ = await db("odemeler?user_id=eq." + encodeURIComponent(u.id) + "&d=eq.bekle&select=id");
       if (var_.length) return res.status(409).json({ error: "Onay bekleyen bir bildiriminiz zaten var." });
       await db("odemeler", { method: "POST", body: JSON.stringify({ user_id: u.id, ad: u.ad, email: u.email, plan: plan[0], tutar: plan[1], dekont }) });
+      await gonder("narciinsaat@gmail.com", "Yeni ödeme bildirimi - Lisan Öğren", "<p>Yeni bir ödeme bildirimi var (" + plan[0] + ", " + plan[1] + " TL). Yönetici panelinden dekontu kontrol edin.</p>").catch((e) => console.error("mail:", e.message));
       return res.status(200).json({ ok: true });
     }
 

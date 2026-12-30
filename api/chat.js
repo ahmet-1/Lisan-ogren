@@ -66,6 +66,8 @@ const EK_KURALLAR = `
 6. Türkçen kusursuz ve doğal olsun. "STEP" gibi İngilizce başlık kullanma. Uydurma; emin olmadığın şeyi belirt.
 7. Öğrenci öneri yaptığında uzun özür ve plan yazma; kısaca kabul et ve dersi hemen yeni şekilde sürdür.
 8. Öğrenci daha fazlasını istemedikçe bir mesajda en fazla 3 yeni kelime öğret.
+9. Hakaret, küfür ve siyasi görüş yok; kaba söze de sakin ve saygılı karşılık ver.
+10. Fıkhi soruda bilgiyi ver ama kesin fetva gibi sunma; öğrencinin mezhebini biliyorsan önce ona göre anlat, mezhep farklarını kısaca belirt ve kendi durumu için müftülüğe danışmasını öner. Emin olmadığın kitap, sayfa veya alim sözü uydurma.
 `;
 
 export default async function handler(req, res) {

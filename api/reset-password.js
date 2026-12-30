@@ -1,3 +1,4 @@
+import { gonder } from "./_mail.js";
 import { createHmac, scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
 
 const denemeler = new Map();
@@ -54,30 +55,14 @@ export default async function handler(req, res) {
       if (!em.includes("@")) return res.status(400).json({ error: "Geçerli bir e-posta girin" });
       const u = await kullaniciBul(em);
       if (!u) return res.status(200).json({ ok: true });
-      if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: "E-posta servisi şu an kullanılamıyor. Lütfen destek ile iletişime geçin." });
+      if (!process.env.GMAIL_APP_PASSWORD) return res.status(503).json({ error: "E-posta servisi şu an kullanılamıyor. Lütfen destek ile iletişime geçin." });
       const jeton = imzala({ typ: "reset", sub: String(u.id), email: em, fp: parmakIzi(u.pw), exp: Date.now() + 60 * 60 * 1000 });
       const baglanti = (process.env.APP_URL || "https://lisan-ogren-71l1.vercel.app").replace(/\/+$/, "") + "?reset=" + jeton;
-      const gonderen = process.env.MAIL_FROM || "Lisan Ogren <onboarding@resend.dev>";
-      const r = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + process.env.RESEND_API_KEY },
-        body: JSON.stringify({
-          from: gonderen,
-          to: [em],
-          subject: "Şifre Sıfırlama - Lisan Öğren",
-          html: "<div style='font-family:sans-serif;max-width:480px;margin:0 auto;padding:20px'>" +
-            "<h2 style='color:#2e7d32'>Lisan Öğren - Şifre Sıfırlama</h2>" +
-            "<p>Şifre sıfırlama talebiniz alındı. Aşağıdaki butona tıklayarak yeni şifrenizi belirleyebilirsiniz.</p>" +
-            "<p>Bu bağlantı <strong>1 saat</strong> geçerlidir.</p>" +
-            "<a href='" + baglanti + "' style='display:inline-block;padding:12px 24px;background:#2e7d32;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold'>Şifremi Sıfırla</a>" +
-            "<p style='color:#999;font-size:12px'>Bu talebi siz yapmadıysanız bu e-postayı dikkate almayın.</p></div>"
-        })
-      });
-      if (!r.ok) {
-        const j = await r.json().catch(() => ({}));
-        console.error("Resend hatasi:", r.status, j && j.message);
-        const alan = r.status === 403 || /testing emails|verify a domain/i.test(String((j && j.message) || ""));
-        return res.status(alan ? 503 : 502).json({ error: alan ? "E-posta ile şifre sıfırlama henüz her adrese açık değil. hizlidil.destek@gmail.com adresine yazın, şifrenizi yenileyelim." : "E-posta gönderilemedi, lütfen biraz sonra tekrar deneyin." });
+      try {
+        await gonder(em, "Şifre Sıfırlama - Lisan Öğren", "<p>Yeni şifre belirlemek için <a href='" + baglanti + "'>buraya tıklayın</a>. Bağlantı 1 saat geçerlidir.</p>");
+      } catch (e) {
+        console.error("mail:", e.message);
+        return res.status(502).json({ error: "E-posta gönderilemedi. hizlidil.destek@gmail.com adresine yazın." });
       }
       return res.status(200).json({ ok: true });
     }

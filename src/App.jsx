@@ -3219,7 +3219,9 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
             <button onClick={async()=>{
               kaydet(cfg);
               const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"ayar",iban:cfg.iban||"",acName:cfg.acName||"",bank:cfg.bank||""})}).catch(()=>null);
-              if(!r||!r.ok) alert("IBAN sunucuya kaydedilemedi!");
+              if(!r||!r.ok){ alert("IBAN sunucuya kaydedilemedi!"); return; }
+              const d = await fetch("/api/odeme").then(x=>x.json()).catch(()=>null);
+              alert(d&&d.ayar ? "Sunucuda kayıtlı: "+d.ayar.bank+" "+d.ayar.iban : "Sunucudan okunamadı!");
             }} style={{...bG,padding:"13px 28px",fontSize:20}}>💾 Kaydet</button>
             {kayd&&<div style={{color:K.gL,fontSize:16,fontWeight:600}}>✅ Kaydedildi!</div>}
           </div>
@@ -3290,11 +3292,12 @@ export default function App() {
   const [adHata, setAdHata] = useState("");
   const [adUnuttu, setAdUnuttu] = useState(false);
   const [odePlan, setOdePlan] = useState(null);
-  const [, setAyarSurum] = useState(0);
+  const [ayar, setAyar] = useState(null);
+  const [sureUyari, setSureUyari] = useState(false);
   useEffect(()=>{
     if(!odePlan) return;
     fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{
-      if(d&&d.ayar){ setA({...getA(),...d.ayar}); setAyarSurum(n=>n+1); }
+      setAyar(d&&d.ayar||null);
     }).catch(()=>{});
   },[odePlan]);
   const [pwaPrompt, setPwaPrompt] = useState(null);
@@ -3603,7 +3606,7 @@ const kulGiris = u => {
                 onClick={()=>{
                   if(!kul&&!adGir){setAuthMod("kayit");setAuthAcik(true);return;}
                   if(!kul&&!adGir){setAuthMod("kayit");setAuthAcik(true);return;}
-                  if(kul&&!dersGir()){alert("⏰ 5 günlük deneme süreniz dolmuştur.\n\nDerslere devam etmek için Premium üyeliğe geçmeniz gerekmektedir.\n\n⚠️ Premium üyeliğe geçmezseniz hesabınız 1 hafta içinde silinecektir.");git("fiyat");return;}
+                  if(kul&&!dersGir()){setSureUyari(true);git("fiyat");return;}
                   const k2 = adGir?{id:"admin",ad:"Admin",plan:"Sınırsız",durum:"Aktif",trialStart:0}:kul;
                   sessionStorage.setItem("dersDonusSayfasi", sayfa);
                   setDers({dil:dilSec.id,hoca:h,kul:k2});
@@ -3908,6 +3911,8 @@ const kulGiris = u => {
         girisAc={()=>{ window.history.replaceState({}, document.title, window.location.pathname); setResetDurum(null); setAuthMod("giris"); setAuthAcik(true); }}/>}
       {authAcik&&<AuthModal ilkMod={authMod} kapat={()=>setAuthAcik(false)} basari={u=>{kulGiris(u);setAuthAcik(false);git("diller");}}/>}
 
+      {sureUyari&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8000,background:"#1b5e20",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
+        Deneme süreniz bitti. Ders geçmişiniz silinmedi; size uygun planı seçin. <button onClick={()=>setSureUyari(false)} style={{marginLeft:8}}>✕</button></div>}
       {odePlan&&(
         <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.92)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9000}}>
           <div style={{background:K.card,borderRadius:20,padding:26,width:390,border:"1px solid "+K.bdr3,boxShadow:"0 24px 64px rgba(0,0,0,0.8)"}}>
@@ -3918,12 +3923,13 @@ const kulGiris = u => {
               </div>
               <button onClick={()=>setOdePlan(null)} style={{background:"none",border:"none",color:K.tx4,fontSize:18,cursor:"pointer"}}>✕</button>
             </div>
-            {adm.iban?(
+            {ayar&&ayar.iban?(
               <div style={{background:K.bg3,borderRadius:11,padding:15,marginBottom:14,border:"1px solid "+K.bdr}}>
                 <div style={{color:K.tx,fontWeight:700,marginBottom:9,fontSize:14}}>Havale Bilgileri</div>
                 <div style={{color:K.tx4,fontSize:13,lineHeight:2.2}}>
-                  Ad: <strong style={{color:K.tx}}>{adm.acName}</strong><br/>
-                  IBAN: <strong style={{color:K.gL,fontFamily:"monospace"}}>{adm.iban}</strong><br/>
+                  Ad: <strong style={{color:K.tx}}>{ayar.acName}</strong><br/>
+                  Banka: <strong style={{color:K.tx}}>{ayar.bank}</strong><br/>
+                  IBAN: <strong style={{color:K.gL,fontFamily:"monospace"}}>{ayar.iban}</strong><br/>
                   Tutar: <strong style={{color:K.warn}}>{odePlan.fiyat}</strong>
                 </div>
                 <div style={{background:"rgba(46,125,50,0.08)",borderRadius:7,padding:9,marginTop:9}}>
@@ -3934,7 +3940,7 @@ const kulGiris = u => {
               Ödeme bilgileri için iletişim sayfasından ulaşın.
             </div>}
             <div style={{marginBottom:12}}>
-              <div style={{color:K.tx4,fontSize:13,marginBottom:8}}>📎 Dekont Fotoğrafı (İsteğe Bağlı)</div>
+              <div style={{color:K.tx4,fontSize:13,marginBottom:8}}>📎 Dekont Fotoğrafı (Zorunlu)</div>
               <label style={{display:"block",background:K.bg3,border:"1px dashed "+K.bdr2,borderRadius:9,
                 padding:"14px",textAlign:"center",cursor:"pointer"}}>
                 <input type="file" accept="image/*" style={{display:"none"}}
@@ -3962,7 +3968,9 @@ const kulGiris = u => {
                 <img id="dekontOnizleme" style={{display:"none",width:"100%",marginTop:8,borderRadius:6,maxHeight:120,objectFit:"cover"}}/>
               </label>
             </div>
+            <div style={{color:K.warn,fontSize:12,marginBottom:10,lineHeight:1.6}}>Lütfen doğru dekontu yüklediğinizden emin olun: gönderen adı, tutar ve tarih görünmeli. Üyeliğiniz kontrol sonrası açılır.<br/>Destek: <a href="mailto:hizlidil.destek@gmail.com" style={{color:K.gL}}>hizlidil.destek@gmail.com</a></div>
             <button onClick={async()=>{
+              if(!window._dekontBase64){ alert("Lütfen önce dekont fotoğrafını yükleyin."); return; }
               const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},
                 body:JSON.stringify({action:"bildir",plan:odePlan.id,dekont:window._dekontBase64||null})}).catch(()=>null);
               const d = r ? await r.json().catch(()=>({})) : {};
