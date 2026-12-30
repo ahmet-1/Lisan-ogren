@@ -3241,7 +3241,8 @@ export default function App() {
   useEffect(()=>{ sessionStorage.setItem("admAcik",adAcik?"1":"0"); },[adAcik]);
   const [sayfa, setSayfa] = useState(()=>sessionStorage.getItem("sp")||"ana");
   useEffect(()=>{ sessionStorage.setItem("sp",sayfa); },[sayfa]);
-  const [dilSec, setDilSec] = useState(null);
+  const [dilSec, setDilSec] = useState(()=>DILLER.find(d=>d.id===sessionStorage.getItem("dilSecId"))||null);
+  useEffect(()=>{ if(dilSec) sessionStorage.setItem("dilSecId",dilSec.id); else sessionStorage.removeItem("dilSecId"); },[dilSec]);
   const [cocuk, setCocuk] = useState(false);
   const [ders, setDers] = useState(()=>{
     try{const d=(window.location.search.includes("reset") ? null : sessionStorage.getItem("ders"));return d?JSON.parse(d):null;}catch{return null;}
