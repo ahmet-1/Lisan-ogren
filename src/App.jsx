@@ -422,7 +422,7 @@ const arapcaDuzelt = (t) => String(t||"")
   .replace(/(^|[^\u0621-\u065F\u0670-\u06D3])([\u064B-\u0652]+)/g,"$1\u0640$2")
   .replace(/^STEP \d+:[ \t]*/gm,"");
 const arapcaGoster = (t) => arapcaDuzelt(t).split(/([\u0600-\u06FF\u0750-\u077F]+(?:[ ]+[\u0600-\u06FF\u0750-\u077F]+)*)/g)
-  .map((p,i)=> i%2 ? <span key={i} dir="rtl" style={{fontFamily:"'Noto Naskh Arabic',serif",fontSize:"1.6em",lineHeight:2,unicodeBidi:"isolate"}}>{p}</span> : p);
+  .map((p,i)=> i%2 ? <span key={i} dir="rtl" style={{fontFamily:"'Noto Naskh Arabic',serif",fontSize:"2em",lineHeight:1.9,unicodeBidi:"isolate"}}>{p}</span> : p);
 
 // SINAV SİSTEMİ - her 10 derste mid-exam, her 20 derste final-exam
 const getSinavDurumu = (uid, did) => {
