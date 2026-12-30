@@ -1565,7 +1565,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
 
     // Kullanıcı zaten aşağıdaysa yeni mesaja git.
     // Yukarıda geçmiş okuyorsa yerinde kal.
-    if (mesafe < 180) {
+    if (mesafe >= -1) {
       requestAnimationFrame(() => {
         el.scrollTo({
           top: el.scrollHeight,
@@ -2641,7 +2641,8 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
 }
 
 function AdminPanel({kapat, admCikis, setDers, kul}) {
-  const [sekme, setSekme] = useState("dash");
+  const [sekme, setSekme] = useState(()=>sessionStorage.getItem("admSekme")||"dash");
+  useEffect(()=>{ sessionStorage.setItem("admSekme",sekme); },[sekme]);
   const [cfg, setCfg] = useState(getA());
   const [sunucuOde, setSunucuOde] = useState([]);
   const odemeCek = () => fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{
@@ -2651,6 +2652,9 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
   }).catch(()=>{});
   useEffect(()=>{ odemeCek(); },[]);
   const [secilenKullanici, setSecilenKullanici] = useState(null);
+  useEffect(()=>{
+    if(secilenKullanici) dersleriEsitle(String(secilenKullanici.id)).then(()=>setCfg(x=>({...x}))).catch(()=>{});
+  },[secilenKullanici?.id]);
   const [kulArama, setKulArama] = useState("");
   const [kayd, setKayd] = useState(false);
   const [hE,setHE]=useState(""); const [hT,setHT]=useState("7 Gün"); const [hOk,setHOk]=useState(false); const [hErr,setHErr]=useState(""); const [izleme,setIzleme]=useState(null);
@@ -3233,7 +3237,8 @@ export default function App() {
       }catch(e){}
     }
   },[kul]);
-  const [adAcik, setAdAcik] = useState(false);
+  const [adAcik, setAdAcik] = useState(()=>sessionStorage.getItem("admAcik")==="1");
+  useEffect(()=>{ sessionStorage.setItem("admAcik",adAcik?"1":"0"); },[adAcik]);
   const [sayfa, setSayfa] = useState(()=>sessionStorage.getItem("sp")||"ana");
   useEffect(()=>{ sessionStorage.setItem("sp",sayfa); },[sayfa]);
   const [dilSec, setDilSec] = useState(null);
@@ -3347,6 +3352,24 @@ const kulGiris = u => {
   const adm = getA();
 
   if(adAcik) return <AdminPanel kapat={admKapat} admCikis={admCikis} setDers={setDers} kul={kul}/>;
+  useEffect(()=>{
+    if(!ders || !kul || kul.durum!=="Deneme" || adGir) return;
+    const anahtar = "dk_"+kul.id+"_"+new Date().toDateString();
+    const bitir = m => { setDers(null); alert(m); git("fiyat"); };
+    const kontrol = () => {
+      if(!dersGir()){ setSureUyari(true); bitir("Kullanım süreniz bitti."); return true; }
+      if(Number(localStorage.getItem(anahtar)||0)>=20){ bitir("Bugünkü 20 dakikalık deneme süreniz doldu. Yarın devam edebilir ya da bir plan seçebilirsiniz."); return true; }
+      return false;
+    };
+    if(kontrol()) return;
+    const t = setInterval(()=>{
+      if(document.hidden) return;
+      localStorage.setItem(anahtar, String(Number(localStorage.getItem(anahtar)||0)+0.25));
+      kontrol();
+    },15000);
+    return ()=>clearInterval(t);
+  },[ders, kul?.id, bitis]);
+
   if(ders) return <DersEkrani dilId={ders.dil} hoca={ders.hoca} kul={ders.kul||kul} kapat={()=>{
     if (ders?.kul) {
       setKul(ders.kul);

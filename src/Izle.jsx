@@ -19,11 +19,11 @@ export default function Izle({ users }) {
   const ad = (id) => (users.find(u => String(u.id) === String(id)) || {}).ad || "Üye " + id;
   const canli = (m) => Date.now() - new Date(m.created_at).getTime() < 5 * 60000;
   const saat = (m) => m.createdAt || m.created_at ? new Date(m.createdAt || m.created_at).toLocaleString("tr-TR") : "";
-  return <div>
+  return <div style={{ background: "#0f1a14", color: "#ffffff", padding: 12, borderRadius: 12 }}>
     <h3>📡 Dersler (yeşil: son 5 dakikada yazışma)</h3>
     {!liste.length && <p>Kayıtlı ders yok.</p>}
     {liste.map(x => <button key={x.user_id + x.dil_id + x.hoca_id} onClick={() => setSec(x)}
-      style={{ display: "block", width: "100%", textAlign: "left", padding: 14, marginBottom: 8, borderRadius: 10, border: "1px solid #2e7d32", background: "transparent", color: "inherit", cursor: "pointer" }}>
+      style={{ display: "block", width: "100%", textAlign: "left", padding: 14, marginBottom: 8, borderRadius: 10, border: "1px solid #2e7d32", background: "#1b3a29", color: "#ffffff", fontSize: 16, cursor: "pointer" }}>
       {canli(x) ? "🟢 " : "⚪ "}<b>{ad(x.user_id)}</b> · {x.dil_id} · {x.hoca_id}<br /><small>{saat(x)}</small></button>)}
     {sec && <div style={{ position: "fixed", inset: 0, zIndex: 9500, background: "#0f1a14", color: "#fff", display: "flex", flexDirection: "column" }}>
       <div style={{ padding: 14, display: "flex", justifyContent: "space-between", background: "#1b5e20" }}>
