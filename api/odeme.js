@@ -19,7 +19,7 @@ function oturum(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Odeme-Surum", "4");
+  res.setHeader("X-Odeme-Surum", "5");
   const s = oturum(req);
   if (!s) return res.status(401).json({ error: "Giriş gerekli" });
   const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -68,6 +68,18 @@ export default async function handler(req, res) {
       await db("odemeler", { method: "POST", body: JSON.stringify({ user_id: u.id, ad: u.ad, email: u.email, plan: plan[0], tutar: plan[1], dekont }) });
       await gonder("narciinsaat@gmail.com", "Yeni ödeme bildirimi - Lisan Öğren", "<p>Yeni bir ödeme bildirimi var (" + plan[0] + ", " + plan[1] + " TL). Yönetici panelinden dekontu kontrol edin.</p>").catch((e) => console.error("mail:", e.message));
       return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === "sure") {
+      if (admin) return res.status(200).json({ saniye: 0 });
+      const gun = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+      const k = (await db("deneme_sure?user_id=eq." + encodeURIComponent(s.sub) + "&gun=eq." + gun))[0];
+      // İki cihaz aynı anda açıksa süre iki kat sayılmaz: yalnızca geçen gerçek zaman eklenir
+      const fark = k ? Math.round((Date.now() - Date.parse(k.son)) / 1000) : 0;
+      const saniye = (k ? k.saniye : 0) + (fark > 0 && fark <= 40 ? fark : 0);
+      await db("deneme_sure?on_conflict=user_id,gun", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
+        body: JSON.stringify({ user_id: s.sub, gun, saniye, son: new Date().toISOString() }) });
+      return res.status(200).json({ saniye });
     }
 
     if (!admin) return res.status(403).json({ error: "Yetkisiz" });

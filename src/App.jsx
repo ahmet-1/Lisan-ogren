@@ -3361,19 +3361,15 @@ const kulGiris = u => {
 
   useEffect(()=>{
     if(!ders || !kul || kul.durum!=="Deneme" || adGir) return;
-    const anahtar = "dk_"+kul.id+"_"+new Date().toDateString();
     const bitir = m => { setDers(null); alert(m); git("fiyat"); };
-    const kontrol = () => {
+    const kontrol = async () => {
       if(!dersGir()){ setSureUyari(true); bitir("Kullanım süreniz bitti."); return true; }
-      if(Number(localStorage.getItem(anahtar)||0)>=20){ bitir("Bugünkü 20 dakikalık deneme süreniz doldu. Yarın devam edebilir ya da bir plan seçebilirsiniz."); return true; }
+      const d = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sure"})}).then(r=>r.ok?r.json():null).catch(()=>null);
+      if(d && d.saniye>=1200){ bitir("Bugünkü 20 dakikalık deneme süreniz doldu. Yarın devam edebilir ya da bir plan seçebilirsiniz."); return true; }
       return false;
     };
-    if(kontrol()) return;
-    const t = setInterval(()=>{
-      if(document.hidden) return;
-      localStorage.setItem(anahtar, String(Number(localStorage.getItem(anahtar)||0)+0.25));
-      kontrol();
-    },15000);
+    kontrol();
+    const t = setInterval(()=>{ if(!document.hidden) kontrol(); },15000);
     return ()=>clearInterval(t);
   },[ders, kul?.id, bitis]);
 
