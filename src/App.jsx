@@ -1391,6 +1391,15 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
   const audioChunksRef = useRef([]);
   const [mikErr, setMikErr] = useState("");
   const [sure, setSure] = useState(kul?.plan==="Deneme"?1200:0);
+  // Kalan süre sunucudan gelir: sayfa yenilense de başa dönmez
+  useEffect(()=>{
+    if(kul?.plan!=="Deneme") return;
+    const cek = () => fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sure"})})
+      .then(r=>r.ok?r.json():null).then(d=>{ if(d && typeof d.saniye==="number") setSure(Math.max(1200-d.saniye,0)); }).catch(()=>{});
+    cek();
+    const t = setInterval(()=>{ if(!document.hidden) cek(); },15000);
+    return ()=>clearInterval(t);
+  },[]);
   const [dilMod, setDilMod] = useState(() => sessionStorage.getItem("dilMod") || null);
   useEffect(()=>{
     if(dilMod) sessionStorage.setItem("dilMod",dilMod);
