@@ -2919,7 +2919,7 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                   <div style={{color:K.warn,fontWeight:700}}>₺{o.tutar}</div>
                   {o.dekont && (
                     <img src={o.dekont} style={{width:60,height:40,objectFit:"cover",borderRadius:5,cursor:"pointer",border:"1px solid "+K.bdr}}
-                      onClick={()=>window.open(o.dekont,"_blank")} title="Dekonta tıkla büyüt"/>
+                      onClick={()=>{const k=document.createElement("div");k.style.cssText="position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.95);overflow:auto;padding:16px;text-align:center;cursor:zoom-out";const r=document.createElement("img");r.src=o.dekont;r.style.cssText="max-width:100%;height:auto";const t=document.createElement("div");t.textContent="Kapatmak için dokunun";t.style.cssText="color:#fff;padding:12px";k.append(t,r);k.onclick=()=>k.remove();document.body.appendChild(k);}} title="Dekonta tıkla büyüt"/>
                   )}
                   {!o.dekont && <span style={{color:K.tx4,fontSize:10}}>Dekont yok</span>}
                   <button onClick={()=>onayOde(o.id)} style={bG}>✓ Onayla</button>
