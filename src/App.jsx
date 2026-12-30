@@ -1,3 +1,4 @@
+import Izle from "./Izle.jsx";
 import { useState, useRef, useEffect } from "react";
 if (typeof window !== "undefined" && !window.__apiFetchPatched) {
   window.__apiFetchPatched = true;
@@ -2923,48 +2924,7 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
             ))}
         </>}
 
-        {sekme==="ders"&&<>
-          <div style={{fontSize:20,fontWeight:800,color:K.tx,marginBottom:8}}>📡 Aktif Dersler</div>
-          <div style={{color:K.tx4,fontSize:12,marginBottom:16}}>Kullanıcıya tıkla → tüm derslerini gör → derse tıkla → mesajları izle</div>
-          {kullaniciListesi.filter(u=>u.durum==="Aktif"||u.durum==="Deneme").length===0
-            ? <div style={{...kd,color:K.tx4,textAlign:"center",padding:30}}>Şu an aktif ders yok</div>
-            : kullaniciListesi.filter(u=>u.durum==="Aktif"||u.durum==="Deneme").map(u=>(
-              <div key={u.id} style={{...kd,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <div>
-                  <div style={{color:K.tx,fontWeight:700}}>{u.ad}</div>
-                  <div style={{color:K.tx4,fontSize:11,marginTop:2}}>{u.email} • {u.plan} • {u.durum}</div>
-                  <div style={{color:K.tx4,fontSize:10}}>Üye: {u.created_at?new Date(u.created_at).toLocaleDateString("tr-TR"):"-"}</div>
-                  <div style={{color:K.tx4,fontSize:10}}>Üye: {u.created_at?new Date(u.created_at).toLocaleDateString("tr-TR"):"-"}</div>
-                </div>
-                <div style={{display:"flex",gap:8,alignItems:"center"}}>
-                  <div style={{background:"rgba(46,125,50,0.12)",color:K.gL,borderRadius:6,padding:"3px 10px",fontSize:11,fontWeight:700}}>{u.durum}</div>
-                  <button onClick={()=>{
-                    setSecilenKullanici(u);
-                    setSekme("kul");
-                  }} style={{padding:"7px 12px",borderRadius:7,background:K.bg3,color:K.tL,
-                      border:"1px solid "+K.bdr2,cursor:"pointer",fontSize:11,fontWeight:600}}>
-                    👁 Dersleri Gör
-                  </button>
-                  <button onClick={()=>{
-                    fetch("/api/dersler?userId="+String(u.id))
-                      .then(r=>r.json()).then(dersler=>{
-                        if(!dersler||dersler.length===0){alert(u.ad+" henuz ders yapmamis.");return;}
-                        const son=dersler[0];
-                        fetch("/api/messages?userId="+String(u.id)+"&dilId="+son.dil_id+"&hocaId="+son.hoca_id)
-                          .then(r=>r.json()).then(msgs=>{
-                            if(!msgs||msgs.length===0){alert(u.ad+" mesaj yok.");return;}
-                            setIzleme({kul:u,msgs});
-                          });
-                      }).catch(()=>alert("Hata"));
-                  }} style={{padding:"7px 12px",borderRadius:7,background:"rgba(46,125,50,0.1)",color:K.gL,
-                      border:"1px solid rgba(46,125,50,0.3)",cursor:"pointer",fontSize:11,fontWeight:600}}>
-                    💬 Mesajları İzle
-                  </button>
-                </div>
-              </div>
-            ))
-          }
-        </>}
+        {sekme==="ders"&&<Izle users={kullaniciListesi} />}
 
         {sekme==="derslerim"&&<>
           <div style={{fontSize:20,fontWeight:800,color:K.tx,marginBottom:16}}>📚 Derslerim</div>
@@ -3349,9 +3309,18 @@ const kulGiris = u => {
     } catch(err) { setAdHata("Bağlantı hatası"); }
   };
 
+  const [bitis, setBitis] = useState(0);
+  useEffect(()=>{
+    setBitis(0);
+    if(kul?.id) fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>setBitis(d?.bitis||0)).catch(()=>{});
+  },[kul?.id]);
+  const denemeBas = kul?.durum==="Deneme" ? (String(kul.trial_start||"").includes("T") ? new Date(kul.trial_start).getTime() : parseInt(kul.trial_start||kul.trialStart)||0) : 0;
+  const kalanGun = denemeBas ? Math.ceil(5 - (Date.now()-denemeBas)/86400000) : 0;
+
   const dersGir = () => {
     if(adGir) return true;
     if(!kul) return false;
+    if(kul.durum==="Süresi Doldu" || (bitis && bitis<Date.now())) return false;
     if(kul.durum==="Aktif") return true;
     if(kul.hediye===true) return true;
     if(kul.plan && kul.plan!=="Deneme") return true;
@@ -3911,8 +3880,10 @@ const kulGiris = u => {
         girisAc={()=>{ window.history.replaceState({}, document.title, window.location.pathname); setResetDurum(null); setAuthMod("giris"); setAuthAcik(true); }}/>}
       {authAcik&&<AuthModal ilkMod={authMod} kapat={()=>setAuthAcik(false)} basari={u=>{kulGiris(u);setAuthAcik(false);git("diller");}}/>}
 
+      {kalanGun>0&&kalanGun<=3&&!odePlan&&<button onClick={()=>git("fiyat")} style={{position:"fixed",bottom:12,left:12,right:12,zIndex:7000,background:"#f2c14e",color:"#222",border:"none",borderRadius:10,padding:12,fontWeight:700,cursor:"pointer"}}>
+        {kalanGun===1?"Denemenizin son günü!":"Denemenizin bitmesine "+kalanGun+" gün kaldı."} Planları gör →</button>}
       {sureUyari&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8000,background:"#1b5e20",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
-        Deneme süreniz bitti. Ders geçmişiniz silinmedi; size uygun planı seçin. <button onClick={()=>setSureUyari(false)} style={{marginLeft:8}}>✕</button></div>}
+        Kullanım süreniz bitti. Ders geçmişiniz silinmedi; size uygun planı seçin. <button onClick={()=>setSureUyari(false)} style={{marginLeft:8}}>✕</button></div>}
       {odePlan&&(
         <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.92)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9000}}>
           <div style={{background:K.card,borderRadius:20,padding:26,width:390,border:"1px solid "+K.bdr3,boxShadow:"0 24px 64px rgba(0,0,0,0.8)"}}>

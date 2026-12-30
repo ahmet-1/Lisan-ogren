@@ -19,7 +19,7 @@ function oturum(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Odeme-Surum", "2");
+  res.setHeader("X-Odeme-Surum", "3");
   const s = oturum(req);
   if (!s) return res.status(401).json({ error: "Giriş gerekli" });
   const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -38,6 +38,15 @@ export default async function handler(req, res) {
       if (admin) {
         const bekleyen = await db("odemeler?d=eq.bekle&order=id.desc&limit=20");
         cevap.odemeler = bekleyen.map((o) => ({ ...o, tarih: new Date(o.created_at).toLocaleDateString("tr-TR") }));
+      }
+      if (!admin) {
+        const id = encodeURIComponent(s.sub);
+        const liste = await db("odemeler?user_id=eq." + id + "&d=eq.ok&order=created_at.asc&select=plan,created_at");
+        const GUN = { "Aylık Plan": 30, "6 Aylık Plan": 180, "Yıllık Plan": 365 };
+        let bitis = 0;
+        for (const o of liste) bitis = Math.max(bitis, Date.parse(o.created_at)) + (GUN[o.plan] || 30) * 86400000;
+        cevap.bitis = bitis;
+        if (bitis && bitis < Date.now()) await db("kullanicilar?id=eq." + id + "&durum=eq.Aktif", { method: "PATCH", body: JSON.stringify({ durum: "Süresi Doldu" }) });
       }
       return res.status(200).json(cevap);
     }
