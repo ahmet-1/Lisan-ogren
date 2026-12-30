@@ -69,6 +69,7 @@ const EK_KURALLAR = `
 9. Hakaret, küfür ve siyasi görüş yok; kaba söze de sakin ve saygılı karşılık ver.
 10. Fıkhi soruda bilgiyi ver ama kesin fetva gibi sunma; öğrencinin mezhebini biliyorsan önce ona göre anlat, mezhep farklarını kısaca belirt ve kendi durumu için müftülüğe danışmasını öner. Emin olmadığın kitap, sayfa veya alim sözü uydurma.
 11. Kur'an veya Medrese dersinde öğrencinin mezhebi konuşmada belli değilse ilk fıkıh konusunda bir kez sor ve sonra ona göre anlat.
+12. Bir harekeyi tek başına yazma; harfin üstünde göster (ör. عَ) ve boş parantez koyma.
 `;
 
 export default async function handler(req, res) {

@@ -415,6 +415,15 @@ const dersleriEsitle = async (uid) => {
   return gruplu;
 };
 
+// Arapça yazıyı büyütür; tek başına kalan harekeyi bir çizginin üstüne koyar
+const arapcaDuzelt = (t) => String(t||"")
+  .replace(/[\u25A1\u25CC\uFFFD]/g,"")
+  .replace(/[ \t]*\([ \t]*\)/g,"")
+  .replace(/(^|[^\u0621-\u065F\u0670-\u06D3])([\u064B-\u0652]+)/g,"$1\u0640$2")
+  .replace(/^STEP \d+:[ \t]*/gm,"");
+const arapcaGoster = (t) => arapcaDuzelt(t).split(/([\u0600-\u06FF\u0750-\u077F]+(?:[ ]+[\u0600-\u06FF\u0750-\u077F]+)*)/g)
+  .map((p,i)=> i%2 ? <span key={i} dir="rtl" style={{fontFamily:"'Noto Naskh Arabic',serif",fontSize:"1.6em",lineHeight:2,unicodeBidi:"isolate"}}>{p}</span> : p);
+
 // SINAV SİSTEMİ - her 10 derste mid-exam, her 20 derste final-exam
 const getSinavDurumu = (uid, did) => {
   const dersSayisi = getDG(uid, did).length;
@@ -2445,7 +2454,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
             {msgs.map((m,i)=>(
               <div key={m.id} style={{display:"flex",justifyContent:m.r==="user"?"flex-end":"flex-start",gap:8,alignItems:"flex-start"}}>
                 {m.r==="ai"&&<Av h={hoca} dil={dil} sz={32}/>}
-                <div style={{maxWidth:"70%"}}>
+                <div style={{maxWidth:"92%"}}>
                   <div style={{fontSize:10,color:K.tx4,marginBottom:2,textAlign:m.r==="user"?"right":"left"}}>
                     {m.r==="user"?"Sen":"🤖 "+hoca.ad.split(" ")[0]}
                   </div>
@@ -2454,7 +2463,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
                     borderBottomRightRadius:m.r==="user"?4:16,
                     borderBottomLeftRadius:m.r==="ai"?4:16,
                     border:m.r==="ai"?"1px solid "+K.bdr:"none"}}>
-                    {m.t}
+                    {arapcaGoster(m.t)}
                   </div>
                 </div>
               </div>
@@ -2740,7 +2749,7 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                 <div key={i} style={{padding:"8px 12px",borderRadius:10,background:m.r==="user"?"rgba(46,125,50,0.1)":K.bg3,
                   alignSelf:m.r==="user"?"flex-end":"flex-start",maxWidth:"85%"}}>
                   <div style={{fontSize:10,color:K.tx4,marginBottom:3}}>{m.r==="user"?"👤 "+izleme.kul.ad:"🤖 Hoca"}</div>
-                  <div style={{color:K.tx,fontSize:16}}>{m.t}</div>
+                  <div style={{color:K.tx,fontSize:18,whiteSpace:"pre-wrap"}}>{arapcaGoster(m.t)}</div>
                 </div>
               ))}
             </div>
