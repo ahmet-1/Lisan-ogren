@@ -3352,7 +3352,6 @@ const kulGiris = u => {
   },[]);
   const adm = getA();
 
-  if(adAcik) return <AdminPanel kapat={admKapat} admCikis={admCikis} setDers={setDers} kul={kul}/>;
   useEffect(()=>{
     if(!ders || !kul || kul.durum!=="Deneme" || adGir) return;
     const anahtar = "dk_"+kul.id+"_"+new Date().toDateString();
@@ -3371,6 +3370,7 @@ const kulGiris = u => {
     return ()=>clearInterval(t);
   },[ders, kul?.id, bitis]);
 
+  if(adAcik) return <AdminPanel kapat={admKapat} admCikis={admCikis} setDers={setDers} kul={kul}/>;
   if(ders) return <DersEkrani dilId={ders.dil} hoca={ders.hoca} kul={ders.kul||kul} kapat={()=>{
     if (ders?.kul) {
       setKul(ders.kul);
