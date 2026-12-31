@@ -3155,15 +3155,15 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
           ))}
           <div style={{fontSize:20,fontWeight:800,color:K.tx,marginBottom:16}}>Bildirim Gönder</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-            {[{t:"Premium Teşvik",m:"5 günlük denemeniz bitiyor!"},
+            {[{t:"Premium Teşvik",m:"5 günlük deneme süreniz bitiyor. Planlara göz atın."},
               {t:"Özel İndirim",m:"Bu hafta yıllık plana indirim!"},
               {t:"Yeni Hoca",m:"Yeni hocalarımız katıldı!"},
-              {t:"Ders Hatırlatma",m:"Bugün ders yapmadınız."}].map(n=>(
+              {t:"Ders Hatırlatma",m:"Bugün henüz ders yapmadınız. Hocanız sizi bekliyor."}].map(n=>(
               <div key={n.t} style={{...kd,marginBottom:0}}>
                 <div style={{color:K.tx,fontWeight:700,marginBottom:6,fontSize:16}}>{n.t}</div>
                 <div style={{color:K.tx4,fontSize:11,lineHeight:1.6,marginBottom:10}}>{n.m}</div>
                 <button onClick={async ()=>{
-                  if(!(await yonet({action:"duyuru",metin:n.t+": "+n.m}))) return;
+                  if(!(await yonet({action:"duyuru",metin:n.m}))) return;
                   // Bildirim kaydına ekle
                   const bl = {id:Date.now(),tip:"bildirim",okundu:true,
                     mesaj:"📢 '"+n.t+"' bildirimi tüm üyelere gönderildi.",
@@ -3944,7 +3944,7 @@ const kulGiris = u => {
       {red>0&&!odePlan&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8100,background:"#b71c1c",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
         Ödeme bildiriminiz onaylanmadı. Lütfen doğru dekontu tekrar yükleyin.{" "}
         <button onClick={()=>{ localStorage.setItem("red_gorulen",String(red)); setRed(0); git("fiyatlar"); }} style={{marginLeft:8}}>Planlara git</button></div>}
-      {duyuru&&kul&&!odePlan&&<div style={{position:"fixed",top:60,left:12,right:12,zIndex:8050,background:"#1565c0",color:"#fff",borderRadius:10,padding:"12px 16px",fontSize:15}}>
+      {duyuru&&kul&&!odePlan&&!(kul.durum!=="Deneme"&&String(duyuru.metin).includes("deneme süreniz"))&&<div style={{position:"fixed",top:60,left:12,right:12,zIndex:8050,background:"#1565c0",color:"#fff",borderRadius:10,padding:"12px 16px",fontSize:15}}>
         🔔 {duyuru.metin} <button onClick={()=>{ localStorage.setItem("duyuru_gorulen",String(duyuru.id)); setDuyuru(null); }} style={{marginLeft:8}}>Tamam</button></div>}
       {sureUyari&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8000,background:"#1b5e20",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
         Kullanım süreniz bitti. Ders geçmişiniz silinmedi; size uygun planı seçin. <button onClick={()=>setSureUyari(false)} style={{marginLeft:8}}>✕</button></div>}
