@@ -3154,26 +3154,13 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                 <div style={{color:K.tx,fontWeight:700,marginBottom:6,fontSize:16}}>{n.t}</div>
                 <div style={{color:K.tx4,fontSize:11,lineHeight:1.6,marginBottom:10}}>{n.m}</div>
                 <button onClick={async ()=>{
-                  // Tüm kullanıcılara email gönder
-                  const kullanicilar = cfg.users || [];
-                  if(kullanicilar.length === 0){ alert("Kayıtlı kullanıcı yok."); return; }
-                  let basarili = 0;
-                  for(const u of kullanicilar){
-                    try {
-                      await fetch("/api/send-notification", {
-                        method:"POST",
-                        headers:{"Content-Type":"application/json"},
-                        body:JSON.stringify({email:u.email, ad:u.ad, mesaj:n.m, baslik:n.t})
-                      });
-                      basarili++;
-                    } catch(e){ console.log("Email hatası:", e); }
-                  }
+                  if(!(await yonet({action:"duyuru",metin:n.t+": "+n.m}))) return;
                   // Bildirim kaydına ekle
                   const bl = {id:Date.now(),tip:"bildirim",okundu:true,
-                    mesaj:"📢 '"+n.t+"' bildirimi "+basarili+" kullanıcıya gönderildi.",
+                    mesaj:"📢 '"+n.t+"' bildirimi tüm üyelere gönderildi.",
                     tarih:new Date().toLocaleString("tr-TR")};
                   kaydet({...cfg, bildirimler:[...(cfg.bildirimler||[]),bl]});
-                  alert("✅ "+basarili+"/"+kullanicilar.length+" kullanıcıya bildirim gönderildi.");
+                  alert("✅ Bildirim tüm üyelerin ekranına gönderildi.");
                 }}
                   style={{width:"100%",padding:"7px",borderRadius:7,background:"rgba(46,125,50,0.12)",
                     color:K.gL,border:"1px solid "+K.g2+"44",cursor:"pointer",fontSize:11}}>
