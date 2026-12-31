@@ -3378,7 +3378,7 @@ const kulGiris = u => {
 
   useEffect(()=>{
     if(!ders || !kul || kul.durum!=="Deneme" || adGir) return;
-    const bitir = m => { setDers(null); alert(m); git("fiyat"); };
+    const bitir = m => { setDers(null); alert(m); git("fiyatlar"); };
     const kontrol = async () => {
       if(!dersGir()){ setSureUyari(true); bitir("Kullanım süreniz bitti."); return true; }
       const d = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sure"})}).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -3619,7 +3619,7 @@ const kulGiris = u => {
                 onClick={()=>{
                   if(!kul&&!adGir){setAuthMod("kayit");setAuthAcik(true);return;}
                   if(!kul&&!adGir){setAuthMod("kayit");setAuthAcik(true);return;}
-                  if(kul&&!dersGir()){setSureUyari(true);git("fiyat");return;}
+                  if(kul&&!dersGir()){setSureUyari(true);git("fiyatlar");return;}
                   const k2 = adGir?{id:"admin",ad:"Admin",plan:"Sınırsız",durum:"Aktif",trialStart:0}:kul;
                   sessionStorage.setItem("dersDonusSayfasi", sayfa);
                   setDers({dil:dilSec.id,hoca:h,kul:k2});
@@ -3924,11 +3924,11 @@ const kulGiris = u => {
         girisAc={()=>{ window.history.replaceState({}, document.title, window.location.pathname); setResetDurum(null); setAuthMod("giris"); setAuthAcik(true); }}/>}
       {authAcik&&<AuthModal ilkMod={authMod} kapat={()=>setAuthAcik(false)} basari={u=>{kulGiris(u);setAuthAcik(false);git("diller");}}/>}
 
-      {kalanGun>0&&kalanGun<=3&&!odePlan&&<button onClick={()=>git("fiyat")} style={{position:"fixed",bottom:12,left:12,right:12,zIndex:7000,background:"#f2c14e",color:"#222",border:"none",borderRadius:10,padding:12,fontWeight:700,cursor:"pointer"}}>
+      {kalanGun>0&&kalanGun<=3&&!odePlan&&<button onClick={()=>git("fiyatlar")} style={{position:"fixed",bottom:12,left:12,right:12,zIndex:7000,background:"#f2c14e",color:"#222",border:"none",borderRadius:10,padding:12,fontWeight:700,cursor:"pointer"}}>
         {kalanGun===1?"Denemenizin son günü!":"Denemenizin bitmesine "+kalanGun+" gün kaldı."} Planları gör →</button>}
       {red>0&&!odePlan&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8100,background:"#b71c1c",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
         Ödeme bildiriminiz onaylanmadı. Lütfen doğru dekontu tekrar yükleyin.{" "}
-        <button onClick={()=>{ localStorage.setItem("red_gorulen",String(red)); setRed(0); git("fiyat"); }} style={{marginLeft:8}}>Planlara git</button></div>}
+        <button onClick={()=>{ localStorage.setItem("red_gorulen",String(red)); setRed(0); git("fiyatlar"); }} style={{marginLeft:8}}>Planlara git</button></div>}
       {duyuru&&kul&&!odePlan&&<div style={{position:"fixed",top:60,left:12,right:12,zIndex:8050,background:"#1565c0",color:"#fff",borderRadius:10,padding:"12px 16px",fontSize:15}}>
         🔔 {duyuru.metin} <button onClick={()=>{ localStorage.setItem("duyuru_gorulen",String(duyuru.id)); setDuyuru(null); }} style={{marginLeft:8}}>Tamam</button></div>}
       {sureUyari&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8000,background:"#1b5e20",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
