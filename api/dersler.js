@@ -28,7 +28,7 @@ function sinirli(anahtar, adet, sureMs) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("X-Api-Surum", "2");
+  res.setHeader("X-Api-Surum", "3");
   const SB_URL = process.env.SUPABASE_URL;
   const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
   if (!SB_URL || !SB_KEY) { res.status(200).json([]); return; }
@@ -74,7 +74,13 @@ export default async function handler(req, res) {
         const kontrol = await (await fetch(SB_URL + "/rest/v1/ders_gecmisi?id=eq." + encodeURIComponent(String(id)) + "&select=user_id&limit=1", { headers: h })).json();
         if (!Array.isArray(kontrol) || !kontrol[0] || String(kontrol[0].user_id) !== String(s.sub)) { res.status(403).json({ error: "Yetkisiz" }); return; }
       }
-      await fetch(SB_URL + "/rest/v1/ders_gecmisi?id=eq." + id, { method: "DELETE", headers: h });
+      // Ders silinince o hocayla yapılan yazışma da silinir, her cihazdan kalkar
+      const k = (await (await fetch(SB_URL + "/rest/v1/ders_gecmisi?id=eq." + id + "&select=user_id,dil_id,hoca_id", { headers: h })).json())[0];
+      if (k) {
+        const f = "user_id=eq." + encodeURIComponent(k.user_id) + "&dil_id=eq." + encodeURIComponent(k.dil_id) + "&hoca_id=eq." + encodeURIComponent(k.hoca_id);
+        await fetch(SB_URL + "/rest/v1/ders_mesajlar?" + f, { method: "PATCH", headers: h, body: JSON.stringify({ user_id: "silindi_" + k.user_id }) });
+        await fetch(SB_URL + "/rest/v1/ders_gecmisi?" + f, { method: "PATCH", headers: h, body: JSON.stringify({ user_id: "silindi_" + k.user_id }) });
+      }
       res.status(200).json({ ok: true });
     }
   } catch (e) {

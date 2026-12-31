@@ -16,7 +16,7 @@ export default function Izle({ users }) {
     const cek = () => al("/api/messages?userId=" + sec.user_id + "&dilId=" + sec.dil_id + "&hocaId=" + sec.hoca_id).then(d => acik && Array.isArray(d) && setMsgs(d));
     cek(); const t = setInterval(cek, 3000); return () => { acik = false; clearInterval(t); };
   }, [sec]);
-  const ad = (id) => (users.find(u => String(u.id) === String(id)) || {}).ad || "Üye " + id;
+  const ad = (id) => { const k = String(id).replace("silindi_", ""); const a = (users.find(u => String(u.id) === k) || {}).ad || "Üye " + k; return String(id).startsWith("silindi_") ? a + " (üye sildi)" : a; };
   const canli = (m) => Date.now() - new Date(m.created_at).getTime() < 5 * 60000;
   const saat = (m) => m.createdAt || m.created_at ? new Date(m.createdAt || m.created_at).toLocaleString("tr-TR") : "";
   return <div style={{ background: "#0f1a14", color: "#ffffff", padding: 12, borderRadius: 12 }}>

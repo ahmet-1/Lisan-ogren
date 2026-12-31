@@ -406,6 +406,7 @@ const dersleriEsitle = async (uid) => {
     (gruplu[d.dil_id]=gruplu[d.dil_id]||[]).push({id:d.id,tarih:d.tarih,hoca:d.hoca_ad,hocaId:d.hoca_id,
       seviye:d.seviye,kategori:d.kategori,sure:d.sure,dilMod:d.dil_mod,ozet:d.ozet});
   });
+  DILLER.forEach(d=>{ if(!gruplu[d.id]) setDG(uid,d.id,[]); });
   Object.keys(gruplu).forEach(did=>{
     const g = gruplu[did];
     setDG(uid,did,g);
@@ -1232,7 +1233,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
       if (!aktif || !Array.isArray(dbMsgs)) return;
 
       setMsgs(mevcut => {
-        const birlesik = mesajlariBirleştir(mevcut, dbMsgs);
+        const birlesik = mesajlariBirleştir(mevcut.filter(m=>Date.now()-new Date(m.createdAt||0).getTime()<60000), dbMsgs);
 
         if (DERS_KEY) {
           try {
@@ -1267,6 +1268,8 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
     let aktif = true;
     let calisiyor = false;
     let sonTekrar = 0;
+    const acilis = Date.now() - 60000;
+    const yeniMi = m => new Date(m.createdAt||0).getTime() >= acilis;
 
     const senkronizeEt = async () => {
       if (calisiyor) return;
@@ -1286,14 +1289,12 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
           let yerel = [];
           try { yerel = JSON.parse(localStorage.getItem(DERS_KEY) || "[]"); } catch {}
           const sunucuda = new Set(dbMsgs.map(m => String(m.id)));
-          const eksik = yerel.filter(m => m && m.id && m.t && !String(m.id).startsWith("db_") && !sunucuda.has(String(m.id)));
+          const eksik = yerel.filter(m => m && m.id && m.t && !String(m.id).startsWith("db_") && !sunucuda.has(String(m.id)) && yeniMi(m));
           if (eksik.length) { sonTekrar = Date.now(); saveMsgsToDB(uid, dilId, hoca.id, eksik.slice(-200)); }
         }
 
         setMsgs(mevcut => {
-          const birlesik = mesajlariBirleştir(
-            mevcut,
-            dbMsgs
+          const birlesik = mesajlariBirleştir(mevcut.filter(yeniMi), dbMsgs
           );
 
           if (DERS_KEY) {
@@ -2694,13 +2695,7 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
   const kaydet = y => { setCfg(y); setA(y); setKayd(true); setTimeout(()=>setKayd(false),2000); };
 
   useEffect(()=>{
-    fetch("/api/dersler?userId=admin").then(r=>r.json()).then(sbDers=>{
-      if(sbDers&&sbDers.length>0){
-        const g={};
-        sbDers.forEach(sd=>{ if(!g[sd.dil_id])g[sd.dil_id]=[]; g[sd.dil_id].push({id:sd.id,tarih:sd.tarih,hoca:sd.hoca_ad,hocaId:sd.hoca_id,seviye:sd.seviye,kategori:sd.kategori,sure:sd.sure,dilMod:sd.dil_mod}); });
-        Object.keys(g).forEach(dilId=>setDG("admin",dilId,g[dilId]));
-      }
-    }).catch(()=>{});
+    dersleriEsitle("admin").then(()=>setCfg(x=>({...x}))).catch(()=>{});
   },[]);
 
   useEffect(()=>{
@@ -3276,6 +3271,12 @@ export default function App() {
   const [sayfa, setSayfa] = useState(()=>sessionStorage.getItem("sp")||"ana");
   useEffect(()=>{ sessionStorage.setItem("sp",sayfa); },[sayfa]);
   const [duyuru, setDuyuru] = useState(null);
+  const [, setTazele] = useState(0);
+  useEffect(()=>{
+    const f = ()=>{ if(document.hidden) return; const u = DB.g("kul"); if(u?.id) dersleriEsitle(String(u.id)).then(()=>setTazele(n=>n+1)).catch(()=>{}); };
+    document.addEventListener("visibilitychange", f);
+    return ()=>document.removeEventListener("visibilitychange", f);
+  },[]);
   const [dilSec, setDilSec] = useState(()=>DILLER.find(d=>d.id===sessionStorage.getItem("dilSecId"))||null);
   useEffect(()=>{ if(dilSec) sessionStorage.setItem("dilSecId",dilSec.id); else sessionStorage.removeItem("dilSecId"); },[dilSec]);
   const [cocuk, setCocuk] = useState(false);
