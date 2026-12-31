@@ -103,6 +103,23 @@ export default async function handler(req, res) {
   if (sinirli("chat:" + s.sub, 40, 60000)) { res.status(429).json({ error: "Çok fazla istek. Lütfen bekleyin." }); return; }
   if (JSON.stringify(req.body || {}).length > 250000) { res.status(413).json({ error: "İstek çok büyük" }); return; }
 
+  if (s.role === "user") {
+    try {
+      const oku = async (yol) => (await fetch(process.env.SUPABASE_URL + "/rest/v1/" + yol, { headers: { apikey: process.env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + process.env.SUPABASE_SERVICE_KEY } })).json();
+      const id = encodeURIComponent(s.sub);
+      const u = (await oku("kullanicilar?id=eq." + id + "&select=plan,durum,hediye,trial_start"))[0];
+      let engel = !u || ["Engellendi", "Askıya Alındı", "Süresi Doldu"].includes(u.durum);
+      if (!engel && u.durum === "Deneme" && u.plan === "Deneme" && !u.hediye) {
+        const ham = String(u.trial_start || "");
+        const bas = ham.includes("T") ? Date.parse(ham) : parseInt(ham, 10);
+        const gun = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+        const k = await oku("deneme_sure?user_id=eq." + id + "&gun=eq." + gun);
+        engel = (bas && Date.now() - bas > 5 * 86400000) || (Array.isArray(k) && k[0] && k[0].saniye >= 1260);
+      }
+      if (engel) { res.status(403).json({ error: "Kullanım süreniz doldu." }); return; }
+    } catch (e) { console.error("kilit:", e.message); }
+  }
+
   // Input validasyonu
   const { messages, system } = req.body || {};
 

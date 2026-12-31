@@ -2716,14 +2716,20 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
     alert("Üyelik açıldı.");
   };
 
-  const hediye = () => {
+  const yonet = async (veri) => {
+    const r = await fetch("/api/odeme",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(veri)}).catch(()=>null);
+    if(!r||!r.ok){ alert("İşlem yapılamadı, tekrar deneyin."); return false; }
+    return true;
+  };
+
+  const hediye = async () => {
     if(!hE.includes("@")){setHErr("Geçerli e-posta");return;}
     const u=kullaniciListesi.find(x=>x.email===hE);
     if(!u){setHErr("Kullanıcı bulunamadı");return;}
     const yeniUsers2 = kullaniciListesi.map(x=>x.email.toLowerCase()===hE.toLowerCase()?{...x,plan:hT,durum:"Aktif",hediye:true}:x);
     kaydet({...cfg,users:yeniUsers2});
     const hKul = yeniUsers2.find(x=>x.email.toLowerCase()===hE.toLowerCase());
-    if(hKul) fetch("/api/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(hKul)}).catch(()=>{});
+    if(!(await yonet({action:"hediye",email:hE,plan:hT}))) return;
     setHOk(true);
   };
 
@@ -3017,7 +3023,8 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                   "{ih.mesaj}"
                 </div>
                 <div style={{display:"flex",gap:8,marginTop:10}}>
-                  <button onClick={()=>{
+                  <button onClick={async()=>{
+                        if(!(await yonet({action:"askiya",email:ih.email}))) return;
                     const a=getA();
                     setA({...a,users:(a.users||[]).map(x=>x.email===ih.email?{...x,durum:"Askıya Alındı"}:x)});
                     alert(ih.kulAd+" üyeliği askıya alındı.");
@@ -3100,12 +3107,13 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
             </select>
             <textarea id="bilMesaj" placeholder="Mesajınızı yazın..." rows={3}
               style={{width:"100%",padding:9,background:K.bg3,border:"1px solid "+K.bdr,borderRadius:8,color:K.tx,resize:"none",boxSizing:"border-box",marginBottom:8}}/>
-            <button onClick={()=>{
+            <button onClick={async()=>{
               const hedef=document.getElementById("bilKul").value;
               const mesaj=document.getElementById("bilMesaj").value;
               if(!mesaj.trim()){alert("Mesaj yazın!");return;}
               const a=getA();
               const yeniBil={id:Date.now(),tip:"manuel",mesaj,tarih:new Date().toLocaleString("tr-TR"),okundu:false};
+              if(!(await yonet({action:"duyuru",metin:mesaj}))) return;
               kaydet({...cfg,bildirimler:[...(cfg.bildirimler||[]),yeniBil]});
               alert("✅ Bildirim gönderildi!");
               document.getElementById("bilMesaj").value="";
@@ -3125,10 +3133,11 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                 <div style={{color:K.tx,fontWeight:700}}>{u.ad}</div>
                 <div style={{color:K.warn,fontSize:12}}>Deneme süresi bitiyor!</div>
               </div>
-              <button onClick={()=>{
+              <button onClick={async()=>{
                 const a=getA();
                 const bil={id:Date.now(),tip:"tesvikTrial",mesaj:u.ad+" - Deneme süreniz bitiyor! Premium üyeliğe geçin.",tarih:new Date().toLocaleString("tr-TR"),okundu:false};
-                kaydet({...cfg,bildirimler:[...(cfg.bildirimler||[]),bil]});
+                if(!(await yonet({action:"duyuru",email:u.email,metin:"Deneme süreniz bitiyor. Planlara göz atın."}))) return;
+                          kaydet({...cfg,bildirimler:[...(cfg.bildirimler||[]),bil]});
                 alert("Teşvik bildirimi gönderildi: "+u.ad);
               }} style={{padding:"6px 12px",borderRadius:8,background:"rgba(249,168,37,0.1)",color:K.warn,border:"1px solid "+K.warn+"33",cursor:"pointer",fontSize:12,fontWeight:700}}>
                 📢 Teşvik Gönder
@@ -3265,6 +3274,7 @@ export default function App() {
   useEffect(()=>{ sessionStorage.setItem("admAcik",adAcik?"1":"0"); },[adAcik]);
   const [sayfa, setSayfa] = useState(()=>sessionStorage.getItem("sp")||"ana");
   useEffect(()=>{ sessionStorage.setItem("sp",sayfa); },[sayfa]);
+  const [duyuru, setDuyuru] = useState(null);
   const [dilSec, setDilSec] = useState(()=>DILLER.find(d=>d.id===sessionStorage.getItem("dilSecId"))||null);
   useEffect(()=>{ if(dilSec) sessionStorage.setItem("dilSecId",dilSec.id); else sessionStorage.removeItem("dilSecId"); },[dilSec]);
   const [cocuk, setCocuk] = useState(false);
@@ -3343,7 +3353,7 @@ const kulGiris = u => {
   const [red, setRed] = useState(0);
   useEffect(()=>{
     setBitis(0); setRed(0);
-    if(kul?.id) fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{ setBitis(d?.bitis||0); if(d?.red && localStorage.getItem("red_gorulen")!==String(d.red)) setRed(d.red); }).catch(()=>{});
+    if(kul?.id) fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{ setBitis(d?.bitis||0); setDuyuru(d?.duyuru && localStorage.getItem("duyuru_gorulen")!==String(d.duyuru.id) ? d.duyuru : null); if(d?.red && localStorage.getItem("red_gorulen")!==String(d.red)) setRed(d.red); }).catch(()=>{});
   },[kul?.id]);
   const denemeBas = kul?.durum==="Deneme" ? (String(kul.trial_start||"").includes("T") ? new Date(kul.trial_start).getTime() : parseInt(kul.trial_start||kul.trialStart)||0) : 0;
   const kalanGun = denemeBas ? Math.ceil(5 - (Date.now()-denemeBas)/86400000) : 0;
@@ -3351,6 +3361,8 @@ const kulGiris = u => {
   const dersGir = () => {
     if(adGir) return true;
     if(!kul) return false;
+    if(kul.durum==="Engellendi" || kul.durum==="Askıya Alındı") return false;
+    if(kul.hediye===true && kul.durum==="Aktif") return true;
     if(kul.durum==="Süresi Doldu" || (bitis && bitis<Date.now())) return false;
     if(kul.durum==="Aktif") return true;
     if(kul.hediye===true) return true;
@@ -3930,6 +3942,8 @@ const kulGiris = u => {
       {red>0&&!odePlan&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8100,background:"#b71c1c",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
         Ödeme bildiriminiz onaylanmadı. Lütfen doğru dekontu tekrar yükleyin.{" "}
         <button onClick={()=>{ localStorage.setItem("red_gorulen",String(red)); setRed(0); git("fiyat"); }} style={{marginLeft:8}}>Planlara git</button></div>}
+      {duyuru&&kul&&!odePlan&&<div style={{position:"fixed",top:60,left:12,right:12,zIndex:8050,background:"#1565c0",color:"#fff",borderRadius:10,padding:"12px 16px",fontSize:15}}>
+        🔔 {duyuru.metin} <button onClick={()=>{ localStorage.setItem("duyuru_gorulen",String(duyuru.id)); setDuyuru(null); }} style={{marginLeft:8}}>Tamam</button></div>}
       {sureUyari&&<div style={{position:"fixed",top:0,left:0,right:0,zIndex:8000,background:"#1b5e20",color:"#fff",padding:"12px 16px",textAlign:"center",fontSize:14}}>
         Kullanım süreniz bitti. Ders geçmişiniz silinmedi; size uygun planı seçin. <button onClick={()=>setSureUyari(false)} style={{marginLeft:8}}>✕</button></div>}
       {odePlan&&(

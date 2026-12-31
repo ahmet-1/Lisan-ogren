@@ -19,7 +19,7 @@ function oturum(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Odeme-Surum", "5");
+  res.setHeader("X-Odeme-Surum", "6");
   const s = oturum(req);
   if (!s) return res.status(401).json({ error: "Giriş gerekli" });
   const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -46,9 +46,10 @@ export default async function handler(req, res) {
         let bitis = 0;
         for (const o of liste) bitis = Math.max(bitis, Date.parse(o.created_at)) + (GUN[o.plan] || 30) * 86400000;
         cevap.bitis = bitis;
+        try { cevap.duyuru = (await db("duyurular?or=(user_id.is.null,user_id.eq." + id + ")&order=id.desc&limit=1"))[0] || null; } catch (e) { console.error("duyuru:", e.message); }
         const son = (await db("odemeler?user_id=eq." + id + "&order=id.desc&limit=1&select=id,d"))[0];
         cevap.red = son && son.d === "red" ? son.id : 0;
-        if (bitis && bitis < Date.now()) await db("kullanicilar?id=eq." + id + "&durum=eq.Aktif", { method: "PATCH", body: JSON.stringify({ durum: "Süresi Doldu" }) });
+        if (bitis && bitis < Date.now()) await db("kullanicilar?id=eq." + id + "&durum=eq.Aktif&hediye=not.is.true", { method: "PATCH", body: JSON.stringify({ durum: "Süresi Doldu" }) });
       }
       return res.status(200).json(cevap);
     }
@@ -96,6 +97,25 @@ export default async function handler(req, res) {
       if (!o) return res.status(404).json({ error: "Bekleyen ödeme bulunamadı" });
       await db("odemeler?id=eq." + o.id, { method: "PATCH", body: JSON.stringify({ d: "red" }) });
       if (o.email) await gonder(o.email, "Ödeme bildiriminiz onaylanmadı - Lisan Öğren", "<p>Gönderdiğiniz dekont doğrulanamadı. Lütfen doğru dekontu uygulamadan tekrar yükleyin.</p><p>Soru için: hizlidil.destek@gmail.com</p>").catch((e) => console.error("mail:", e.message));
+      return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === "duyuru" || b.action === "askiya" || b.action === "hediye") {
+      const email = String(b.email || "").trim();
+      let uye = null;
+      if (email) {
+        uye = (await db("kullanicilar?email=ilike." + encodeURIComponent(email.replace(/[%_*]/g, "\\$&")) + "&select=id"))[0];
+        if (!uye) return res.status(404).json({ error: "Üye bulunamadı" });
+      }
+      if (b.action === "duyuru") {
+        const metin = String(b.metin || "").trim().slice(0, 500);
+        if (!metin) return res.status(400).json({ error: "Mesaj boş" });
+        await db("duyurular", { method: "POST", body: JSON.stringify({ user_id: uye ? uye.id : null, metin }) });
+      } else {
+        if (!uye) return res.status(400).json({ error: "E-posta gerekli" });
+        const veri = b.action === "askiya" ? { durum: "Askıya Alındı", hediye: false } : { plan: String(b.plan || "Aylık Plan").slice(0, 40), durum: "Aktif", hediye: true };
+        await db("kullanicilar?id=eq." + uye.id, { method: "PATCH", body: JSON.stringify(veri) });
+      }
       return res.status(200).json({ ok: true });
     }
 
