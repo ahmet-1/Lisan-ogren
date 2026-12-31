@@ -2663,9 +2663,22 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
   useEffect(()=>{ sessionStorage.setItem("admSekme",sekme); },[sekme]);
   const [cfg, setCfg] = useState(getA());
   const [sunucuOde, setSunucuOde] = useState([]);
+  const [bitisler, setBitisler] = useState({});
+  const kalan = u => {
+    const gunKaldi = t => { const g = Math.ceil((t-Date.now())/86400000); return g>0 ? g+" gün kaldı" : "süresi doldu"; };
+    if(u.hediye) return "🎁 süresiz";
+    if(bitisler[u.id]) return "Premium · "+gunKaldi(bitisler[u.id]);
+    if(u.plan==="Deneme"){
+      const h = String(u.trial_start||u.trialStart||"");
+      const bas = h.includes("T") ? Date.parse(h) : parseInt(h,10);
+      return bas ? "Deneme · "+gunKaldi(bas+5*86400000) : "Deneme";
+    }
+    return "Premium · süre kaydı yok";
+  };
   const odemeCek = () => fetch("/api/odeme").then(r=>r.ok?r.json():null).then(d=>{
     if(!d) return;
     setSunucuOde(d.odemeler||[]);
+    setBitisler(d.bitisler||{});
     if(d.ayar&&d.ayar.iban){ setA({...getA(),...d.ayar}); setCfg(s=>({...s,...d.ayar})); }
   }).catch(()=>{});
   useEffect(()=>{ odemeCek(); },[]);
@@ -2866,6 +2879,7 @@ function AdminPanel({kapat, admCikis, setDers, kul}) {
                   <div style={{display:"inline-block",borderRadius:5,padding:"2px 7px",fontSize:10,fontWeight:600,
                     background:u.durum==="Aktif"?"rgba(46,125,50,0.18)":u.durum==="Deneme"?"rgba(249,168,37,0.15)":"rgba(198,40,40,0.15)",
                     color:u.durum==="Aktif"?K.gL:u.durum==="Deneme"?K.warn:K.errL}}>{u.durum}</div>
+                  <div style={{color:K.tx2,fontSize:11,fontWeight:700}}>{kalan(u)}</div>
                   <div style={{color:K.warn,fontSize:12,fontWeight:700}}>{u.odeme}</div>
                   <div style={{display:"flex",gap:6,flexDirection:"column"}}>
                     <button onClick={()=>setSecilenKullanici(u)}

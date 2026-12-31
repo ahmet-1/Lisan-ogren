@@ -37,6 +37,10 @@ export default async function handler(req, res) {
       const cevap = { ayar: { iban: a.iban || "", acName: a.ac_name || "", bank: a.bank || "" } };
       if (admin) {
         const bekleyen = await db("odemeler?d=eq.bekle&order=id.desc&limit=20");
+        const onayli = await db("odemeler?d=eq.ok&order=created_at.asc&limit=1000&select=user_id,plan,created_at");
+        const GUN = { "Aylık Plan": 30, "6 Aylık Plan": 180, "Yıllık Plan": 365 };
+        cevap.bitisler = {};
+        for (const o of onayli) cevap.bitisler[o.user_id] = Math.max(cevap.bitisler[o.user_id] || 0, Date.parse(o.created_at)) + (GUN[o.plan] || 30) * 86400000;
         cevap.odemeler = bekleyen.map((o) => ({ ...o, tarih: new Date(o.created_at).toLocaleDateString("tr-TR") }));
       }
       if (!admin) {
