@@ -19,7 +19,7 @@ function oturum(req) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("X-Odeme-Surum", "6");
+  res.setHeader("X-Odeme-Surum", "7");
   const s = oturum(req);
   if (!s) return res.status(401).json({ error: "Giriş gerekli" });
   const SB = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -73,6 +73,17 @@ export default async function handler(req, res) {
       await db("odemeler", { method: "POST", body: JSON.stringify({ user_id: u.id, ad: u.ad, email: u.email, plan: plan[0], tutar: plan[1], dekont }) });
       await gonder("narciinsaat@gmail.com", "Yeni ödeme bildirimi - Lisan Öğren", "<p>Yeni bir ödeme bildirimi var (" + plan[0] + ", " + plan[1] + " TL). Yönetici panelinden dekontu kontrol edin.</p>").catch((e) => console.error("mail:", e.message));
       return res.status(200).json({ ok: true });
+    }
+
+    if (b.action === "mezhep") {
+      if (admin) return res.status(200).json({ admin: true });
+      const id = "kullanicilar?id=eq." + encodeURIComponent(s.sub);
+      if (b.sec) {
+        if (!["Hanefi", "Şafii", "Maliki", "Hanbeli", "Bilmiyorum, genel anlat"].includes(b.sec)) return res.status(400).json({ error: "Geçersiz" });
+        await db(id, { method: "PATCH", body: JSON.stringify({ mezhep: b.sec }) });
+      }
+      const u = (await db(id + "&select=mezhep"))[0];
+      return res.status(200).json({ mezhep: (u && u.mezhep) || null });
     }
 
     if (b.action === "sure") {

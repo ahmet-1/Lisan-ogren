@@ -152,7 +152,15 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify(govde)
     });
-    const temel = { system: (system || "") + EK_KURALLAR, messages: messages };
+    let mezhepNotu = "";
+    if (s.role === "user") {
+      try {
+        const r = await fetch(process.env.SUPABASE_URL + "/rest/v1/kullanicilar?id=eq." + encodeURIComponent(s.sub) + "&select=mezhep", { headers: { apikey: process.env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + process.env.SUPABASE_SERVICE_KEY } });
+        const m = r.ok ? ((await r.json())[0] || {}).mezhep : null;
+        if (m) mezhepNotu = "\nÖğrencinin mezhep tercihi: " + m + ". Fıkhi konularda buna göre anlat, mezhebini tekrar sorma.";
+      } catch (e) { console.error("mezhep:", e.message); }
+    }
+    const temel = { system: (system || "") + EK_KURALLAR + mezhepNotu, messages: messages };
 
     let response = await istek({ ...temel, model: "claude-haiku-5-5", max_tokens: 4000, output_config: { effort: "low" } });
     if (!response.ok && (response.status === 400 || response.status === 404)) {

@@ -1,3 +1,4 @@
+import DersEk from "./DersEk.jsx";
 import Izle from "./Izle.jsx";
 import { useState, useRef, useEffect } from "react";
 if (typeof window !== "undefined" && !window.__apiFetchPatched) {
@@ -2346,6 +2347,7 @@ function DersEkrani({dilId, hoca, kul, kapat}) {
       <div style={{background:"rgba(27,94,32,0.2)",padding:"4px 16px",fontSize:11,color:K.gL,textAlign:"center",borderBottom:"1px solid "+K.g2+"44"}}>
         🔒 Platform hizmet kalitesi kapsamında Dersler kaydedilir ve denetlenebilir
       </div>
+      <DersEk dilId={dilId} />
       <div style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",
         background:"linear-gradient(135deg,"+dil.renk+"ee,"+dil.renk+"99)",borderBottom:"2px solid "+dil.vurgu}}>
         <Av h={hoca} dil={dil} sz={46}/>
